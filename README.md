@@ -1,5 +1,7 @@
 # ASCII///LAB
 
+![ASCII///LAB share image](og.png)
+
 Turn images, animated GIFs, video and your webcam into ASCII art, right in the browser, and export the result as text, PNG or an **animated GIF**.
 
 **Live demo:** https://saulofilho.github.io/ascii/
@@ -96,9 +98,18 @@ Works in current Chrome, Edge, Firefox and Safari. Decoding animated GIF, WebP o
 ## Project structure
 
 ```
-index.html   the whole app: markup, styles, converter, GIF encoder
-README.md    this file
+index.html             the whole app: markup, styles, converter, GIF encoder
+og.png                 1200×630 share image (Open Graph / Twitter card)
+favicon-32.png         browser tab icon
+apple-touch-icon.png   iOS home screen icon (180×180)
+icon-512.png           large icon (512×512)
+.nojekyll              tells GitHub Pages to serve files as they are
+README.md              this file
 ```
+
+## Sharing
+
+The page ships Open Graph and Twitter card tags, so links to https://saulofilho.github.io/ascii/ unfurl with the `og.png` preview in Slack, Discord, WhatsApp, X, LinkedIn and others. The image URL in the tags is absolute, as these services require. If you fork the project, update the `og:url`, `og:image`, `twitter:image` and `canonical` URLs in `index.html`.
 
 ## Contributing
 
