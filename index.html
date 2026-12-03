@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASCII///LAB — image to ASCII art, with GIF export</title>
+<meta name="description" content="Turn images, animated GIFs, video and webcam into ASCII art in the browser. Export as text, PNG or animated GIF. No dependencies.">
+<style>
+  :root { --bg:#f4f2ee; --fg:#111; --muted:#777; --line:#d8d4cc; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--fg);
+         display:grid; grid-template-columns: 300px 1fr; min-height:100vh; }
+  aside { border-right:1px solid var(--line); padding:18px; overflow-y:auto; max-height:100vh; position:sticky; top:0; }
+  h1 { font:700 18px/1.1 ui-monospace, Menlo, monospace; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 16px; font-size:12px; }
+  fieldset { border:0; border-top:1px solid var(--line); margin:0; padding:12px 0; }
+  legend { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); padding:0 6px 0 0; }
+  label { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; }
+  label span.v { font:12px ui-monospace, Menlo, monospace; color:var(--muted); min-width:3ch; text-align:right; }
+  input[type=range] { flex:1; }
+  select, input[type=text] { width:100%; padding:5px 6px; font:12px ui-monospace, Menlo, monospace;
+         border:1px solid var(--line); background:#fff; border-radius:4px; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; }
+  button { padding:6px 10px; border:1px solid var(--fg); background:#fff; border-radius:4px; cursor:pointer; font:inherit; font-size:12px; }
+  button:hover { background:var(--fg); color:#fff; }
+  button.on { background:var(--fg); color:#fff; }
+  #drop { border:1px dashed var(--muted); border-radius:6px; padding:14px; text-align:center; color:var(--muted);
+          cursor:pointer; font-size:12px; }
+  #drop.over { background:#fff; color:var(--fg); }
+  #thumb { width:100%; margin-top:8px; border-radius:4px; display:block; }
+  main { padding:24px; overflow:auto; display:flex; align-items:flex-start; justify-content:center; }
+  #out { margin:0; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; line-height:1;
+         white-space:pre; letter-spacing:0; padding:16px; }
+  #status { font:11px ui-monospace, Menlo, monospace; color:var(--muted); margin-top:10px; }
+  @media (max-width: 800px) { body { grid-template-columns:1fr; } aside { position:static; max-height:none; border-right:0; border-bottom:1px solid var(--line);} }
+</style>
+</head>
+<body>
+<aside>
+  <h1>ASCII///LAB</h1>
+  <p class="sub">Image → grid of characters, by brightness (or by shape).</p>
+
+  <fieldset>
+    <legend>Source</legend>
+    <div id="drop">Drop an image, GIF or video<br>or click to choose</div>
+    <input id="file" type="file" accept="image/*,video/*" hidden>
+    <div class="row" style="margin-top:8px">
+      <button id="demo">Demo</button>
+      <button id="cam">Webcam</button>
+    </div>
+    <canvas id="thumb"></canvas>
+  </fieldset>
+
+  <fieldset>
+    <legend>Grid</legend>
+    <label>Columns <input id="cols" type="range" min="30" max="260" value="110"><span class="v" id="colsV"></span></label>
+    <label>Font size <input id="size" type="range" min="4" max="20" value="9"><span class="v" id="sizeV"></span></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Tone</legend>
+    <label>Brightness <input id="bright" type="range" min="-100" max="100" value="0"><span class="v" id="brightV"></span></label>
+    <label>Contrast <input id="contrast" type="range" min="-100" max="150" value="30"><span class="v" id="contrastV"></span></label>
+    <label>Gamma <input id="gamma" type="range" min="30" max="300" value="100"><span class="v" id="gammaV"></span></label>
+    <label>Auto contrast <input id="auto" type="checkbox" checked></label>
+    <label>Invert <input id="invert" type="checkbox"></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Characters</legend>
+    <select id="preset">
+      <option value="MW@#$BQ0ZUX2Azcvi7r;:,. ">Texture (dense, organic)</option>
+      <option value="$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\|()1{}[]?-_+~<>i!lI;:,&quot;^`'. ">Classic long (70)</option>
+      <option value="@%#*+=-:. ">Short (10)</option>
+      <option value="█▓▒░ ">Blocks</option>
+      <option value="01 ">Binary</option>
+      <option value="custom">Custom…</option>
+    </select>
+    <input id="custom" type="text" value="ASCII " style="margin-top:6px; display:none" placeholder="type your characters">
+    <label style="margin-top:8px">Sort by density <input id="sort" type="checkbox" checked></label>
+    <label>Mode
+      <select id="mode" style="width:auto">
+        <option value="lum">Brightness</option>
+        <option value="shape">Shape (sharper edges)</option>
+      </select>
+    </label>
+    <label>Dither <input id="dither" type="checkbox"></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Colors</legend>
+    <select id="theme">
+      <option value="paper">Black on paper</option>
+      <option value="term">Green terminal</option>
+      <option value="night">White on black</option>
+      <option value="color">Image colors</option>
+    </select>
+  </fieldset>
+
+  <fieldset>
+    <legend>Export</legend>
+    <div class="row">
+      <button id="copy">Copy text</button>
+      <button id="png">Download PNG</button>
+    </div>
+    <div id="status"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>GIF</legend>
+    <label>Duration (s) <input id="dur" type="range" min="1" max="10" step="0.5" value="3"><span class="v" id="durV"></span></label>
+    <label>Frames/s <input id="fps" type="range" min="4" max="20" value="12"><span class="v" id="fpsV"></span></label>
+    <label>GIF font size (px) <input id="gsize" type="range" min="5" max="16" value="8"><span class="v" id="gsizeV"></span></label>
+    <div class="row"><button id="gif">Record GIF</button></div>
+    <div id="gifStatus" style="font:11px ui-monospace, Menlo, monospace; color:var(--muted); margin-top:6px"></div>
+    <img id="gifOut" alt="" style="width:100%; margin-top:8px; display:none; border-radius:4px">
+  </fieldset>
+</aside>
+
+<main><pre id="out"></pre></main>
+
+<script>
+const $ = id => document.getElementById(id);
+const out = $('out'), thumb = $('thumb');
+const work = document.createElement('canvas');
+const wctx = work.getContext('2d', { willReadFrequently: true });
+const FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+let source = null;          // HTMLImageElement | HTMLVideoElement | HTMLCanvasElement
+let cam = null, mirror = false, raf = 0;
+let animator = null;        // function(t ms) that updates an animated source (demo, GIF), or null
+let live = false;           // true when the source changes on its own (demo, GIF, video, webcam)
+let lastText = '', lastColors = null, lastCols = 0, lastRows = 0;
+
+/* ---------- animated demo (drawn here, no external file) ---------- */
+const demoCanvas = document.createElement('canvas'); demoCanvas.width = 640; demoCanvas.height = 480;
+function drawDemo(t) {
+  const g = demoCanvas.getContext('2d'), T = t / 1000;
+  const bg = g.createLinearGradient(0, 0, 640, 480);
+  bg.addColorStop(0, '#fbf8f2'); bg.addColorStop(1, '#ddd6ca');
+  g.fillStyle = bg; g.fillRect(0, 0, 640, 480);
+  // light circling the sphere
+  const lx = 300 + Math.cos(T * 2) * 110, ly = 230 + Math.sin(T * 2) * 90;
+  const y0 = 240 - Math.abs(Math.sin(T * 3)) * 40;           // small bounce
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(330, 440, 170 - (240 - y0), 26, 0, 0, Math.PI * 2); g.fill();
+  const s = g.createRadialGradient(lx, ly - (240 - y0), 10, 300, y0, 190);
+  s.addColorStop(0, '#fff'); s.addColorStop(.35, '#c9643a'); s.addColorStop(1, '#1a0d08');
+  g.fillStyle = s; g.beginPath(); g.arc(300, y0, 170, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#111'; g.font = 'bold 92px Georgia, serif'; g.fillText('ASCII', 380, 120);
+  g.strokeStyle = '#2b6bd6'; g.lineWidth = 14; g.beginPath();
+  g.moveTo(40, 470); g.quadraticCurveTo(200, 300 + Math.sin(T * 4) * 60, 620, 380); g.stroke();
+}
+
+/* ---------- ramp: measure density and glyph of each character ---------- */
+const GW = 6, GH = 12;   // samples per cell in "shape" mode
+let rampCache = { key: '', chars: [], glyphs: [] };
+function getRamp() {
+  let raw = $('preset').value === 'custom' ? $('custom').value : $('preset').value;
+  raw = [...new Set([...raw])].join('') || ' .';
+  const key = raw + '|' + $('sort').checked;
+  if (rampCache.key === key) return rampCache;
+  const c = document.createElement('canvas'); c.width = GW * 4; c.height = GH * 4;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  const items = [...raw].map(ch => {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#000'; g.font = `${c.height}px ${FONT}`; g.textBaseline = 'top'; g.textAlign = 'center';
+    g.fillText(ch, c.width / 2, c.height * 0.02);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    const glyph = new Float32Array(GW * GH); let ink = 0;
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+      let s = 0;
+      for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 4; xx++) s += d[((y * 4 + yy) * c.width + x * 4 + xx) * 4];
+      const v = s / 16 / 255; glyph[y * GW + x] = v; ink += 1 - v;
+    }
+    return { ch, ink, glyph };
+  });
+  if ($('sort').checked) items.sort((a, b) => b.ink - a.ink);   // most ink (darkest) first
+  // relative ink per character
+  const maxInk = Math.max(...items.map(i => i.ink)) || 1;
+  rampCache = { key, chars: items.map(i => i.ch), glyphs: items.map(i => i.glyph), inks: items.map(i => i.ink / maxInk) };
+  return rampCache;
+}
+
+/* ---------- character aspect ratio ---------- */
+function charAspect() {
+  const g = wctx; g.font = `100px ${FONT}`;
+  return g.measureText('M').width / 100;   // width / line height (line-height: 1)
+}
+
+/* ---------- conversion ---------- */
+function render() {
+  if (!source) return;
+  const t0 = performance.now();
+  const sw = source.videoWidth || source.naturalWidth || source.width;
+  const sh = source.videoHeight || source.naturalHeight || source.height;
+  if (!sw || !sh) return;
+
+  const cols = +$('cols').value;
+  const rows = Math.max(1, Math.round(sh / sw * cols * charAspect()));
+  const shape = $('mode').value === 'shape';
+  const sx = shape ? GW : 1, sy = shape ? GH : 1;
+  const W = cols * sx, H = rows * sy;
+
+  work.width = W; work.height = H;
+  wctx.imageSmoothingQuality = 'high';
+  if (mirror) { wctx.save(); wctx.translate(W, 0); wctx.scale(-1, 1); }   // mirror the webcam
+  wctx.drawImage(source, 0, 0, W, H);
+  if (mirror) wctx.restore();
+  const d = wctx.getImageData(0, 0, W, H).data;
+
+  // luminance + tone adjustments
+  const N = W * H, L = new Float32Array(N);
+  for (let i = 0; i < N; i++) L[i] = (0.299 * d[i*4] + 0.587 * d[i*4+1] + 0.114 * d[i*4+2]) / 255;
+  if ($('auto').checked) {
+    const hist = new Uint32Array(256); for (let i = 0; i < N; i++) hist[(L[i] * 255) | 0]++;
+    let lo = 0, hi = 255, acc = 0; const cut = N * 0.01;
+    while (lo < 255 && (acc += hist[lo]) < cut) lo++;
+    acc = 0; while (hi > 0 && (acc += hist[hi]) < cut) hi--;
+    const a = lo / 255, b = Math.max(hi / 255, a + 0.01);
+    for (let i = 0; i < N; i++) L[i] = (L[i] - a) / (b - a);
+  }
+  const br = +$('bright').value / 100, ct = +$('contrast').value / 100, gm = +$('gamma').value / 100;
+  const k = ct >= 0 ? 1 + ct * 2 : 1 + ct;
+  const inv = $('invert').checked;
+  for (let i = 0; i < N; i++) {
+    let v = (L[i] - 0.5) * k + 0.5 + br;
+    v = Math.min(1, Math.max(0, v));
+    v = Math.pow(v, 1 / gm);
+    L[i] = inv ? 1 - v : v;
+  }
+  // on dark themes, bright pixels must become dense characters
+  const darkTheme = ['term', 'night', 'color'].includes($('theme').value);
+  if (darkTheme) for (let i = 0; i < N; i++) L[i] = 1 - L[i];
+
+  const ramp = getRamp(), n = ramp.chars.length;
+  const dither = $('dither').checked;
+  let text = '';
+  const colors = $('theme').value === 'color' ? [] : null;
+  const cellL = new Float32Array(cols * rows);
+
+  if (!shape) {
+    for (let i = 0; i < N; i++) cellL[i] = L[i];
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const i = y * cols + x;
+        const v = cellL[i];
+        const q = Math.min(n - 1, Math.max(0, Math.round(v * (n - 1))));
+        if (dither) {   // Floyd–Steinberg on the ramp scale
+          const err = v - q / (n - 1);
+          if (x + 1 < cols) cellL[i + 1] += err * 7 / 16;
+          if (y + 1 < rows) {
+            if (x > 0) cellL[i + cols - 1] += err * 3 / 16;
+            cellL[i + cols] += err * 5 / 16;
+            if (x + 1 < cols) cellL[i + cols + 1] += err * 1 / 16;
+          }
+        }
+        text += ramp.chars[q];
+        if (colors) colors.push(`rgb(${d[i*4]},${d[i*4+1]},${d[i*4+2]})`);
+      }
+      text += '\n';
+    }
+  } else {
+    // shape mode: for each cell, pick the glyph whose bitmap best matches the block
+    const block = new Float32Array(GW * GH);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        let r = 0, gg = 0, b = 0;
+        for (let yy = 0; yy < GH; yy++) for (let xx = 0; xx < GW; xx++) {
+          const p = (y * GH + yy) * W + x * GW + xx;
+          block[yy * GW + xx] = L[p];
+          if (colors) { r += d[p*4]; gg += d[p*4+1]; b += d[p*4+2]; }
+        }
+        let best = 0, bestErr = Infinity;
+        for (let c = 0; c < n; c++) {
+          const gl = ramp.glyphs[c]; let e = 0;
+          for (let j = 0; j < block.length; j++) { const t = block[j] - gl[j]; e += t * t; }
+          if (e < bestErr) { bestErr = e; best = c; }
+        }
+        text += ramp.chars[best];
+        if (colors) { const m = GW * GH; colors.push(`rgb(${r/m|0},${gg/m|0},${b/m|0})`); }
+      }
+      text += '\n';
+    }
+  }
+
+  lastText = text; lastColors = colors; lastCols = cols; lastRows = rows;
+  paint();
+  $('status').textContent = `${cols}×${rows} = ${cols * rows} characters · ${(performance.now() - t0).toFixed(0)} ms`;
+}
+
+function esc(c) { return c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '&' ? '&amp;' : c; }
+
+function paint() {
+  const theme = $('theme').value;
+  const themes = { paper: ['#fff', '#111'], term: ['#050a05', '#39ff6a'], night: ['#0b0b0b', '#f2f2f2'], color: ['#000', '#fff'] };
+  const [bg, fg] = themes[theme];
+  out.style.background = bg; out.style.color = fg;
+  out.style.fontSize = $('size').value + 'px';
+  if (lastColors) {
+    let html = '', k = 0;
+    for (const ch of lastText) {
+      if (ch === '\n') { html += '\n'; continue; }
+      html += `<span style="color:${lastColors[k++]}">${esc(ch)}</span>`;
+    }
+    out.innerHTML = html;
+  } else out.textContent = lastText;
+}
+
+/* ---------- thumbnail ---------- */
+function drawThumb() {
+  const sw = source.videoWidth || source.naturalWidth || source.width;
+  const sh = source.videoHeight || source.naturalHeight || source.height;
+  thumb.width = 264; thumb.height = Math.round(264 * sh / sw);
+  thumb.getContext('2d').drawImage(source, 0, 0, thumb.width, thumb.height);
+}
+
+/* ---------- sources ---------- */
+function stopAll() {
+  cancelAnimationFrame(raf); animator = null; live = false; mirror = false;
+  if (cam) { cam.srcObject?.getTracks().forEach(t => t.stop()); cam.pause?.(); cam = null; }
+  $('cam').classList.remove('on'); $('cam').textContent = 'Webcam';
+}
+function setSource(s, opts = {}) {
+  stopAll(); source = s;
+  animator = opts.animator || null; live = !!(opts.live || animator); mirror = !!opts.mirror;
+  if (opts.video) cam = s;
+  if (opts.duration) { $('dur').value = Math.min(10, Math.max(1, Math.round(opts.duration / 500) / 2)); $('dur').dispatchEvent(new Event('input')); }
+  if (live) {
+    const loop = now => { animator?.(now); render(); drawThumb(); raf = requestAnimationFrame(loop); };
+    raf = requestAnimationFrame(loop);
+  } else { drawThumb(); render(); }
+}
+function startDemo() { drawDemo(0); setSource(demoCanvas, { animator: drawDemo }); }
+
+async function loadFile(f) {
+  if (!f) return;
+  if (f.type.startsWith('video/')) {
+    const v = document.createElement('video');
+    v.src = URL.createObjectURL(f); v.muted = true; v.loop = true; v.playsInline = true;
+    await v.play();
+    return setSource(v, { live: true, video: true, duration: v.duration * 1000 });
+  }
+  if (!f.type.startsWith('image/')) return;
+  // animated GIF (or WebP/APNG): decode every frame with ImageDecoder
+  if ('ImageDecoder' in window && /gif|webp|png/.test(f.type)) {
+    try {
+      const dec = new ImageDecoder({ data: await f.arrayBuffer(), type: f.type });
+      await dec.tracks.ready;
+      const n = dec.tracks.selectedTrack.frameCount;
+      if (n > 1) {
+        const frames = []; let total = 0;
+        for (let i = 0; i < Math.min(n, 300); i++) {
+          const { image } = await dec.decode({ frameIndex: i });
+          const dur = Math.max(20, (image.duration || 100000) / 1000);
+          frames.push({ bmp: await createImageBitmap(image), start: total, dur }); total += dur;
+          image.close();
+        }
+        const c = document.createElement('canvas'); c.width = frames[0].bmp.width; c.height = frames[0].bmp.height;
+        const g = c.getContext('2d'); const t0 = performance.now();
+        const anim = now => {
+          const t = (now - t0) % total;
+          const fr = frames.find(fr => t < fr.start + fr.dur) || frames[0];
+          g.clearRect(0, 0, c.width, c.height); g.drawImage(fr.bmp, 0, 0);
+        };
+        anim(t0);
+        $('gifStatus').textContent = `Input: GIF with ${frames.length} frames, ${(total / 1000).toFixed(1)} s`;
+        return setSource(c, { animator: anim, duration: total });
+      }
+    } catch (e) { console.warn('ImageDecoder failed, using a single frame', e); }
+  }
+  const img = new Image();
+  img.onload = () => setSource(img);
+  img.src = URL.createObjectURL(f);
+}
+async function startCam() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+    const v = document.createElement('video'); v.srcObject = stream; v.muted = true; v.playsInline = true;
+    await v.play();
+    setSource(v, { live: true, mirror: true, video: true });
+    $('cam').classList.add('on'); $('cam').textContent = 'Stop webcam';
+  } catch (e) { $('status').textContent = 'Webcam unavailable: ' + e.message; }
+}
+
+/* ---------- events ---------- */
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+$('file').onchange = e => loadFile(e.target.files[0]);
+['dragover', 'dragenter'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+document.addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
+document.addEventListener('paste', e => { const it = [...e.clipboardData.items].find(i => i.type.startsWith('image/')); if (it) loadFile(it.getAsFile()); });
+$('demo').onclick = startDemo;
+$('cam').onclick = () => (cam && mirror) ? startDemo() : startCam();
+
+for (const id of ['cols', 'size', 'bright', 'contrast', 'gamma', 'dur', 'fps', 'gsize']) {
+  const show = () => $(id + 'V').textContent = id === 'gamma' ? (+$(id).value / 100).toFixed(2) : $(id).value;
+  show();
+  $(id).addEventListener('input', () => { show(); if (id === 'size') paint(); else if (!live && !['dur','fps','gsize'].includes(id)) render(); });
+}
+for (const id of ['auto', 'invert', 'sort', 'mode', 'dither', 'theme', 'custom'])
+  $(id).addEventListener('input', () => { if (!live) render(); });
+$('preset').addEventListener('input', () => {
+  $('custom').style.display = $('preset').value === 'custom' ? 'block' : 'none';
+  if (!live) render();
+});
+
+$('copy').onclick = async () => {
+  await navigator.clipboard.writeText(lastText);
+  $('status').textContent = 'Text copied.';
+};
+/* ---------- draw the current ASCII onto a canvas (PNG and GIF frames) ---------- */
+const THEMES = { paper: ['#ffffff', '#111111'], term: ['#050a05', '#39ff6a'], night: ['#0b0b0b', '#f2f2f2'], color: ['#000000', '#ffffff'] };
+function asciiCanvas(fs, c = document.createElement('canvas')) {
+  const cw = fs * charAspect(), pad = Math.round(fs);
+  const w = Math.ceil(lastCols * cw) + pad * 2, h = lastRows * fs + pad * 2;
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const g = c.getContext('2d', { willReadFrequently: true });
+  const [bg, fg] = THEMES[$('theme').value];
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  g.font = `${fs}px ${FONT}`; g.textBaseline = 'top';
+  const lines = lastText.split('\n'); let k = 0;
+  lines.forEach((line, y) => {
+    if (!lastColors) { g.fillStyle = fg; [...line].forEach((ch, x) => ch !== ' ' && g.fillText(ch, pad + x * cw, pad + y * fs)); return; }
+    [...line].forEach((ch, x) => { g.fillStyle = lastColors[k++]; if (ch !== ' ') g.fillText(ch, pad + x * cw, pad + y * fs); });
+  });
+  return c;
+}
+$('png').onclick = () => {
+  const a = document.createElement('a'); a.download = 'ascii.png'; a.href = asciiCanvas(16).toDataURL('image/png'); a.click();
+};
+
+/* ---------- GIF89a encoder (no libraries) ---------- */
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function makePalette() {
+  if ($('theme').value === 'color') {             // RGB 3-3-2 = 256 colors
+    const pal = []; for (let i = 0; i < 256; i++) pal.push([(i >> 5) * 255 / 7 | 0, ((i >> 2) & 7) * 255 / 7 | 0, (i & 3) * 85]);
+    return { pal, bits: 8, index: (d, i) => (d[i] & 0xe0) | ((d[i + 1] >> 3) & 0x1c) | (d[i + 2] >> 6) };
+  }
+  const [bg, fg] = THEMES[$('theme').value].map(hex);  // 16 shades between background and ink (antialiasing)
+  const pal = []; for (let i = 0; i < 16; i++) pal.push(bg.map((v, j) => Math.round(v + (fg[j] - v) * i / 15)));
+  const lb = bg[0] + bg[1] + bg[2], span = (fg[0] + fg[1] + fg[2]) - lb || 1;
+  return { pal, bits: 4, index: (d, i) => { const t = (d[i] + d[i + 1] + d[i + 2] - lb) / span; return t <= 0 ? 0 : t >= 1 ? 15 : Math.round(t * 15); } };
+}
+function lzw(px, minCode, out) {
+  const clear = 1 << minCode, eoi = clear + 1;
+  let size = minCode + 1, next = eoi + 1, dict = new Map();
+  const bytes = []; let cur = 0, nb = 0;
+  const emit = c => { cur |= c << nb; nb += size; while (nb >= 8) { bytes.push(cur & 255); cur >>>= 8; nb -= 8; } };
+  emit(clear);
+  let prefix = px[0];
+  for (let i = 1; i < px.length; i++) {
+    const k = px[i], key = (prefix << 8) | k, hit = dict.get(key);
+    if (hit !== undefined) { prefix = hit; continue; }
+    emit(prefix);
+    if (next === 4096) { emit(clear); dict = new Map(); size = minCode + 1; next = eoi + 1; }
+    else { if (next >= (1 << size)) size++; dict.set(key, next++); }
+    prefix = k;
+  }
+  emit(prefix); emit(eoi);
+  if (nb > 0) bytes.push(cur & 255);
+  out.push(minCode);
+  for (let i = 0; i < bytes.length; i += 255) { const ch = bytes.slice(i, i + 255); out.push(ch.length, ...ch); }
+  out.push(0);
+}
+function encodeGIF(frames, w, h, pal, bits, delayCs) {
+  const o = [], u16 = v => o.push(v & 255, v >> 8);
+  o.push(...[...'GIF89a'].map(c => c.charCodeAt(0))); u16(w); u16(h);
+  o.push(0x80 | 0x70 | (bits - 1), 0, 0);
+  for (let i = 0; i < 1 << bits; i++) o.push(...(pal[i] || [0, 0, 0]));
+  o.push(0x21, 0xff, 11, ...[...'NETSCAPE2.0'].map(c => c.charCodeAt(0)), 3, 1, 0, 0, 0);   // loop forever
+  for (const px of frames) {
+    o.push(0x21, 0xf9, 4, 0x04, 0, 0, 0, 0); o.splice(o.length - 4, 2, delayCs & 255, delayCs >> 8);
+    o.push(0x2c); u16(0); u16(0); u16(w); u16(h); o.push(0);
+    lzw(px, Math.max(2, bits), o);
+  }
+  o.push(0x3b);
+  return new Uint8Array(o);
+}
+
+$('gif').onclick = async () => {
+  const btn = $('gif'); if (btn.disabled) return; btn.disabled = true;
+  const fps = +$('fps').value, n = live ? Math.round(+$('dur').value * fps) : 1;
+  const fs = +$('gsize').value, { pal, bits, index } = makePalette();
+  const frames = []; let w = 0, h = 0; const c = document.createElement('canvas');
+  for (let f = 0; f < n; f++) {
+    $('gifStatus').textContent = `Recording frame ${f + 1}/${n}…`;
+    animator?.(performance.now()); render();         // make sure the frame is current, even in a background tab
+    asciiCanvas(fs, c); w = c.width; h = c.height;
+    const d = c.getContext('2d').getImageData(0, 0, w, h).data, px = new Uint8Array(w * h);
+    for (let i = 0; i < px.length; i++) px[i] = index(d, i * 4);
+    frames.push(px);
+    if (f < n - 1) await new Promise(r => setTimeout(r, 1000 / fps));
+  }
+  $('gifStatus').textContent = 'Encoding GIF…';
+  await new Promise(r => setTimeout(r, 0));
+  const blob = new Blob([encodeGIF(frames, w, h, pal, bits, Math.round(100 / fps))], { type: 'image/gif' });
+  const url = URL.createObjectURL(blob);
+  $('gifOut').src = url; $('gifOut').style.display = 'block';
+  const a = document.createElement('a'); a.download = 'ascii.gif'; a.href = url; a.click();
+  $('gifStatus').textContent = `GIF ready: ${n} frames, ${w}×${h}, ${(blob.size / 1024).toFixed(0)} KB`;
+  btn.disabled = false;
+};
+
+startDemo();
+
+</script>
+</body>
+</html>
