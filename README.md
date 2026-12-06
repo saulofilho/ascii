@@ -2,9 +2,20 @@
 
 ![ASCII///LAB share image](og.png)
 
-Turn images, animated GIFs, video and your webcam into ASCII art, right in the browser, and export the result as text, PNG or an **animated GIF**.
+Image effects that run in the browser. The home page lets you pick one:
 
-**Live demo:** https://saulofilho.github.io/ascii/
+| Effect | What it does | Exports |
+| :--- | :--- | :--- |
+| **[TEXT](https://saulofilho.github.io/ascii/text/)** | Images, animated GIFs, video and webcam to ASCII art | text, PNG, animated GIF |
+| **[MARBLE](https://saulofilho.github.io/ascii/marble/)** | Wrap-around contour glitch: grey-violet marble, vertical streaks in flat areas | PNG, WebM |
+
+**Live:** https://saulofilho.github.io/ascii/
+
+![MARBLE: a sphere over hills turned into marble contours](marble/preview.png)
+
+---
+
+# TEXT: image to ASCII
 
 ```
                         ,0000000000,     0    000X   0000 000 00
@@ -28,7 +39,7 @@ Turn images, animated GIFs, video and your webcam into ASCII art, right in the b
 
 <sub>The built-in demo at 64 columns, brightness mode.</sub>
 
-It is a single `index.html` file: no build step, no framework, no dependencies. The GIF encoder is written from scratch inside the page.
+Each effect is a single `index.html` file: no build step, no framework, no dependencies. The GIF encoder is written from scratch inside the page.
 
 ---
 
@@ -73,9 +84,34 @@ The page draws each ASCII frame to a canvas, quantizes it, and encodes a GIF89a 
 
 Frames are captured in real time at the chosen frame rate. A still image produces a single-frame GIF. When the input is an animated GIF, the duration is set to the GIF's own length.
 
+# MARBLE: wrap-around contour glitch
+
+A photo becomes psychedelic marble: grey-violet swirls whose contours follow the subject, and vertical colour streaks
+where the photo is flat.
+
+- **Inputs:** still images (drop, pick or paste), webcam, a built-in demo
+- **Presets:** Reference, Big marble, Static, Neon contours, Rain, Clean contours
+- **Export:** PNG of the frame, 4 s WebM of the animated contours; hold *original* to compare
+
+## How it works
+
+1. **Smooth + detail.** A light blur (the swirls are blobs, not pixel grain), plus band-pass detail
+   (blur(smooth) − blur(detail radius)) × *detail*, so textures turn into dense swirls.
+2. **Wrap at 256.** Each channel is multiplied by *gain* (slightly different per channel: *channel spread*) and taken
+   `mod 256`, like an 8-bit overflow. Every step of brightness becomes a contour in a new hue.
+3. **Posterize + desaturate.** *Levels* per channel gives hard-edged blobs; *saturation* pulls them toward grey.
+4. **Streaks.** Where the local standard deviation of brightness is under *flat threshold*, each column repeats the
+   colour at the top of its flat run, scaled by a random *column drift*: a vertical tear.
+5. **Squash** into *floor*..*ceiling* (20..180 by default): the muddy, never-neon look.
+
+*Gain* is the main knob: 2 = big marble, 3 = the reference look, 5+ = static. **Animate phase** shifts the wrap
+offset over time, so the contours flow.
+
+---
+
 ## Usage
 
-Open the [live demo](https://saulofilho.github.io/ascii/), or run it locally:
+Open the [live site](https://saulofilho.github.io/ascii/), or run it locally:
 
 ```bash
 git clone https://github.com/saulofilho/ascii.git
@@ -83,9 +119,9 @@ cd ascii
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. Opening `index.html` directly from disk also works, but the webcam needs `localhost` or HTTPS.
+Then open http://localhost:8000 and pick an effect. Opening the pages directly from disk also works, but the webcam needs `localhost` or HTTPS.
 
-### Tips
+### Tips (TEXT)
 
 - For a dense, textured look: "Texture" ramp, "Black on paper", about 100 columns, contrast around 40.
 - For crisp logos and line art: "Shape" mode with the "Classic long" ramp.
@@ -98,7 +134,10 @@ Works in current Chrome, Edge, Firefox and Safari. Decoding animated GIF, WebP o
 ## Project structure
 
 ```
-index.html             the whole app: markup, styles, converter, GIF encoder
+index.html             home: pick an effect
+text/index.html        TEXT, the whole app: markup, styles, converter, GIF encoder
+marble/index.html      MARBLE, the whole app: markup, styles, effect
+marble/preview.png     MARBLE's card image on the home
 og.png                 1200×630 share image (Open Graph / Twitter card)
 favicon-32.png         browser tab icon
 apple-touch-icon.png   iOS home screen icon (180×180)
@@ -109,8 +148,8 @@ README.md              this file
 
 ## Sharing
 
-The page ships Open Graph and Twitter card tags, so links to https://saulofilho.github.io/ascii/ unfurl with the `og.png` preview in Slack, Discord, WhatsApp, X, LinkedIn and others. The image URL in the tags is absolute, as these services require. If you fork the project, update the `og:url`, `og:image`, `twitter:image` and `canonical` URLs in `index.html`.
+The page ships Open Graph and Twitter card tags, so links to https://saulofilho.github.io/ascii/ unfurl with the `og.png` preview in Slack, Discord, WhatsApp, X, LinkedIn and others. The image URL in the tags is absolute, as these services require. If you fork the project, update the `og:url`, `og:image`, `twitter:image` and `canonical` URLs in each page.
 
 ## Contributing
 
-Issues and pull requests are welcome. Keep it to one file with no dependencies.
+Issues and pull requests are welcome. Keep each effect to one file with no dependencies.

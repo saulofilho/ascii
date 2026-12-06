@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MARBLE · ASCII///LAB — wrap-around contour glitch, in the browser</title>
+<link rel="canonical" href="https://saulofilho.github.io/ascii/marble/">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="icon" type="image/png" sizes="512x512" href="../icon-512.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="description" content="Turn a photo into psychedelic marble: 8-bit wrap-around contours, posterized blobs and vertical streaks in flat areas. Runs in the browser, no dependencies.">
+<meta name="theme-color" content="#111111">
+<style>
+  :root { --bg:#f4f2ee; --fg:#111; --muted:#777; --line:#d8d4cc; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--fg);
+         display:grid; grid-template-columns: 300px 1fr; min-height:100vh; }
+  aside { border-right:1px solid var(--line); padding:18px; overflow-y:auto; max-height:100vh; position:sticky; top:0; }
+  .back { display:inline-block; font:12px ui-monospace, Menlo, monospace; color:var(--muted); text-decoration:none; margin:0 0 10px; }
+  .back:hover { color:var(--fg); }
+  h1 { font:700 18px/1.1 ui-monospace, Menlo, monospace; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 16px; font-size:12px; }
+  fieldset { border:0; border-top:1px solid var(--line); margin:0; padding:12px 0; }
+  legend { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); padding:0 6px 0 0; }
+  label { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; }
+  label span.v { font:12px ui-monospace, Menlo, monospace; color:var(--muted); min-width:4ch; text-align:right; }
+  input[type=range] { flex:1; min-width:0; }
+  select { width:100%; padding:5px 6px; font:12px ui-monospace, Menlo, monospace;
+           border:1px solid var(--line); background:#fff; border-radius:4px; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; }
+  button { padding:6px 10px; border:1px solid var(--fg); background:#fff; border-radius:4px; cursor:pointer; font:inherit; font-size:12px; }
+  button:hover, button.on { background:var(--fg); color:#fff; }
+  #drop { border:1px dashed var(--muted); border-radius:6px; padding:14px; text-align:center; color:var(--muted);
+          cursor:pointer; font-size:12px; }
+  #drop.over { background:#fff; color:var(--fg); }
+  #thumb { width:100%; margin-top:8px; border-radius:4px; display:block; }
+  .hint { font-size:11px; color:var(--muted); margin:2px 0 6px; }
+  main { padding:24px; overflow:auto; display:flex; flex-direction:column; align-items:center; gap:10px; }
+  #out { max-width:100%; height:auto; image-rendering:pixelated; background:#000; }
+  #status { font:11px ui-monospace, Menlo, monospace; color:var(--muted); }
+  @media (max-width: 800px) { body { grid-template-columns:1fr; } aside { position:static; max-height:none; border-right:0; border-bottom:1px solid var(--line);} }
+</style>
+</head>
+<body>
+<aside>
+  <a class="back" href="../">← ASCII///LAB</a>
+  <h1>MARBLE</h1>
+  <p class="sub">Brightness × gain, wrapped at 256: every step of light becomes a contour.</p>
+
+  <fieldset>
+    <legend>Source</legend>
+    <div id="drop">Drop an image<br>or click to choose</div>
+    <input id="file" type="file" accept="image/*" hidden>
+    <div class="row" style="margin-top:8px">
+      <button id="demo">Demo</button>
+      <button id="cam">Webcam</button>
+    </div>
+    <canvas id="thumb"></canvas>
+    <label style="margin-top:8px">Width (px) <input id="size" type="range" min="200" max="1600" step="50" value="600"><span class="v" id="sizeV"></span></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Presets</legend>
+    <select id="preset">
+      <option value="ref">Reference (grey-violet marble)</option>
+      <option value="big">Big marble</option>
+      <option value="static">Static (noise)</option>
+      <option value="neon">Neon contours</option>
+      <option value="rain">Rain (all streaks)</option>
+      <option value="clean">Clean contours, no streaks</option>
+    </select>
+  </fieldset>
+
+  <fieldset>
+    <legend>Marble</legend>
+    <label>Gain <input id="gain" type="range" min="0.5" max="10" step="0.1"><span class="v" id="gainV"></span></label>
+    <p class="hint">How many times the brightness wraps. 2 = big blobs, 3 = the reference, 5+ = static.</p>
+    <label>Channel spread <input id="spread" type="range" min="0" max="0.4" step="0.01"><span class="v" id="spreadV"></span></label>
+    <label>Smooth <input id="smooth" type="range" min="0" max="8" step="1"><span class="v" id="smoothV"></span></label>
+    <label>Detail <input id="detail" type="range" min="0" max="8" step="0.1"><span class="v" id="detailV"></span></label>
+    <label>Detail radius <input id="dradius" type="range" min="3" max="30" step="1"><span class="v" id="dradiusV"></span></label>
+    <label>Wave
+      <select id="wave" style="width:auto">
+        <option value="saw">Saw (hard wrap)</option>
+        <option value="fold">Fold (soft bands)</option>
+      </select>
+    </label>
+    <label>Phase <input id="phase" type="range" min="0" max="255" step="1"><span class="v" id="phaseV"></span></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Color</legend>
+    <label>Levels <input id="levels" type="range" min="2" max="32" step="1"><span class="v" id="levelsV"></span></label>
+    <label>Saturation <input id="sat" type="range" min="0" max="1.5" step="0.05"><span class="v" id="satV"></span></label>
+    <label>Floor <input id="floor" type="range" min="0" max="120" step="1"><span class="v" id="floorV"></span></label>
+    <label>Ceiling <input id="ceil" type="range" min="120" max="255" step="1"><span class="v" id="ceilV"></span></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Streaks</legend>
+    <label>Flat threshold <input id="flat" type="range" min="0" max="20" step="0.5"><span class="v" id="flatV"></span></label>
+    <p class="hint">Areas with less local detail than this tear into vertical streaks. 0 = none.</p>
+    <label>Min run (px) <input id="minrun" type="range" min="1" max="60" step="1"><span class="v" id="minrunV"></span></label>
+    <label>Column drift <input id="drift" type="range" min="0" max="0.8" step="0.01"><span class="v" id="driftV"></span></label>
+    <label>Seed <input id="seed" type="range" min="1" max="999" step="1"><span class="v" id="seedV"></span></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Motion &amp; export</legend>
+    <label>Animate phase <input id="anim" type="checkbox"></label>
+    <label>Speed <input id="speed" type="range" min="0.2" max="8" step="0.1" value="2"><span class="v" id="speedV"></span></label>
+    <div class="row">
+      <button id="png">Download PNG</button>
+      <button id="rec">Record WebM (4 s)</button>
+      <button id="compare">Hold: original</button>
+    </div>
+  </fieldset>
+</aside>
+
+<main>
+  <canvas id="out"></canvas>
+  <div id="status"></div>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+
+// ---------- presets ----------
+const PRESETS = {
+  ref:    { gain:3,   spread:0.07, smooth:2, detail:2.5, dradius:10, wave:"saw",  phase:40,  levels:5,  sat:0.6,  floor:20, ceil:180, flat:3,  minrun:6,  drift:0.3,  seed:1 },
+  big:    { gain:1.6, spread:0.1,  smooth:4, detail:1.5, dradius:16, wave:"saw",  phase:90,  levels:6,  sat:0.7,  floor:20, ceil:190, flat:2,  minrun:10, drift:0.3,  seed:1 },
+  static: { gain:6,   spread:0.15, smooth:0, detail:4,   dradius:6,  wave:"saw",  phase:10,  levels:4,  sat:0.8,  floor:15, ceil:190, flat:4,  minrun:6,  drift:0.4,  seed:7 },
+  neon:   { gain:2.5, spread:0.2,  smooth:2, detail:2,   dradius:10, wave:"fold", phase:0,   levels:16, sat:1.4,  floor:0,  ceil:255, flat:2,  minrun:8,  drift:0.2,  seed:3 },
+  rain:   { gain:3,   spread:0.07, smooth:2, detail:2.5, dradius:10, wave:"saw",  phase:40,  levels:5,  sat:0.7,  floor:20, ceil:190, flat:14, minrun:3,  drift:0.5,  seed:5 },
+  clean:  { gain:2.2, spread:0.05, smooth:3, detail:1,   dradius:12, wave:"saw",  phase:60,  levels:8,  sat:0.6,  floor:20, ceil:200, flat:0,  minrun:6,  drift:0,    seed:1 },
+};
+const KNOBS = ["gain","spread","smooth","detail","dradius","phase","levels","sat","floor","ceil","flat","minrun","drift","seed","size","speed"];
+
+function applyPreset(name) {
+  const p = PRESETS[name];
+  for (const k in p) $(k).value = p[k];
+  syncLabels(); render();
+}
+function syncLabels() {
+  for (const k of KNOBS) { const s = $(k + "V"); if (s) s.textContent = $(k).value; }
+}
+
+// ---------- source ----------
+let srcCanvas = document.createElement("canvas");
+let video = null, camStream = null;
+
+function loadImage(img) {
+  stopCam();
+  srcCanvas.width = img.naturalWidth || img.width;
+  srcCanvas.height = img.naturalHeight || img.height;
+  srcCanvas.getContext("2d").drawImage(img, 0, 0);
+  showThumb(); prepare(); render();
+}
+function showThumb() {
+  const t = $("thumb");
+  t.width = 260; t.height = Math.round(260 * srcCanvas.height / srcCanvas.width);
+  t.getContext("2d").drawImage(srcCanvas, 0, 0, t.width, t.height);
+}
+
+// A procedural demo: flat sky (streaks), a lit sphere (contours), noisy ground (marble).
+function demo() {
+  stopCam();
+  const W = 800, H = 600; srcCanvas.width = W; srcCanvas.height = H;
+  const g = srcCanvas.getContext("2d");
+  const sky = g.createLinearGradient(0, 0, 0, H * 0.6);
+  sky.addColorStop(0, "#5a7fb0"); sky.addColorStop(1, "#c9b8a8");
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  const id = g.getImageData(0, 0, W, H), d = id.data;
+  let s = 12345; const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    const hill = H * 0.55 + Math.sin(x * 0.012) * 40 + Math.sin(x * 0.041) * 12;
+    if (y > hill) {
+      const n = Math.sin(x * 0.09 + Math.sin(y * 0.05) * 3) * 30 + Math.sin(y * 0.13 + x * 0.02) * 25 + rnd() * 40;
+      const dk = (y - hill) / (H - hill);
+      d[i] = 90 + n - dk * 40; d[i + 1] = 110 + n * 0.9 - dk * 30; d[i + 2] = 60 + n * 0.5;
+    }
+  }
+  g.putImageData(id, 0, 0);
+  const sp = g.createRadialGradient(W * 0.58, H * 0.3, 10, W * 0.62, H * 0.38, 170);
+  sp.addColorStop(0, "#fff4e0"); sp.addColorStop(0.5, "#d08a50"); sp.addColorStop(1, "#3a1e14");
+  g.fillStyle = sp; g.beginPath(); g.arc(W * 0.62, H * 0.38, 150, 0, Math.PI * 2); g.fill();
+  // camera-like grain + a soft cloud band, so not everything smooth turns into streaks
+  const id2 = g.getImageData(0, 0, W, H), d2 = id2.data;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    const cloud = y < H * 0.35 ? Math.max(0, Math.sin(x * 0.02 + y * 0.03) * Math.sin(x * 0.007 - y * 0.05)) * 50 : 0;
+    const gr = (rnd() - 0.5) * 10;
+    for (let c = 0; c < 3; c++) d2[i + c] += gr + cloud;
+  }
+  g.putImageData(id2, 0, 0);
+  showThumb(); prepare(); render();
+}
+
+async function startCam() {
+  if (camStream) { stopCam(); return; }
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 960 } });
+    video = document.createElement("video");
+    video.srcObject = camStream; video.muted = true; video.playsInline = true;
+    await video.play();
+    $("cam").classList.add("on");
+    srcCanvas.width = video.videoWidth; srcCanvas.height = video.videoHeight;
+    loop();
+  } catch (e) { $("status").textContent = "webcam: " + e.message; }
+}
+function stopCam() {
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  camStream = null; video = null; $("cam").classList.remove("on");
+}
+
+// ---------- the effect ----------
+// Cached per source + size: input pixels, and the blurs that don't depend on the knobs being dragged.
+let W = 0, H = 0, inp = null, cacheKey = "";
+const blurCache = new Map();
+
+function prepare() {
+  const size = +$("size").value;
+  W = Math.min(size, srcCanvas.width) | 0;
+  H = Math.max(1, Math.round(srcCanvas.height * W / srcCanvas.width));
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+  g.drawImage(srcCanvas, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data;
+  inp = new Float32Array(W * H * 3);
+  for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { inp[j] = d[i]; inp[j + 1] = d[i + 1]; inp[j + 2] = d[i + 2]; }
+  blurCache.clear();
+}
+
+// Separable box blur on an interleaved RGB float buffer (running sums, edge-clamped).
+function boxBlur(src, r) {
+  if (r < 1) return src;
+  const tmp = new Float32Array(src.length), out = new Float32Array(src.length), k = 2 * r + 1;
+  for (let y = 0; y < H; y++) {
+    const row = y * W * 3;
+    for (let c = 0; c < 3; c++) {
+      let acc = 0;
+      for (let i = -r; i <= r; i++) acc += src[row + Math.min(W - 1, Math.max(0, i)) * 3 + c];
+      for (let x = 0; x < W; x++) {
+        tmp[row + x * 3 + c] = acc / k;
+        acc += src[row + Math.min(W - 1, x + r + 1) * 3 + c] - src[row + Math.max(0, x - r) * 3 + c];
+      }
+    }
+  }
+  for (let x = 0; x < W; x++) {
+    for (let c = 0; c < 3; c++) {
+      let acc = 0;
+      for (let i = -r; i <= r; i++) acc += tmp[Math.min(H - 1, Math.max(0, i)) * W * 3 + x * 3 + c];
+      for (let y = 0; y < H; y++) {
+        out[(y * W + x) * 3 + c] = acc / k;
+        acc += tmp[Math.min(H - 1, y + r + 1) * W * 3 + x * 3 + c] - tmp[Math.max(0, y - r) * W * 3 + x * 3 + c];
+      }
+    }
+  }
+  return out;
+}
+function blurred(r) {
+  if (!blurCache.has(r)) blurCache.set(r, boxBlur(inp, r));
+  return blurCache.get(r);
+}
+
+// Local standard deviation of luminance (radius 3) -> where the photo is flat.
+let flatStd = null;
+function localStd() {
+  if (flatStd && flatStd.length === W * H) return flatStd;
+  const lum = new Float32Array(W * H * 3), sq = new Float32Array(W * H * 3);
+  for (let p = 0; p < W * H; p++) {
+    const l = (inp[p * 3] + inp[p * 3 + 1] + inp[p * 3 + 2]) / 3;
+    lum[p * 3] = l; sq[p * 3] = l * l;
+  }
+  const m = boxBlur(lum, 3), m2 = boxBlur(sq, 3);
+  flatStd = new Float32Array(W * H);
+  for (let p = 0; p < W * H; p++) flatStd[p] = Math.sqrt(Math.max(0, m2[p * 3] - m[p * 3] * m[p * 3]));
+  return flatStd;
+}
+
+function mulberry(seed) {
+  return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+
+let outBuf = null, phaseOffset = 0;
+
+function render() {
+  if (!inp) return;
+  const t0 = performance.now();
+  const P = {};
+  for (const k of KNOBS) P[k] = +$(k).value;
+  const fold = $("wave").value === "fold";
+  const rnd = mulberry(P.seed);
+
+  // 1-2. smooth + band-pass detail, gain per channel, wrap at 256
+  const low = blurred(P.smooth), wide = blurred(P.dradius);
+  const ks = [P.gain, P.gain * (1 + P.spread), P.gain * (1 - P.spread * 0.85)];
+  const offs = [rnd() * 255, rnd() * 255, rnd() * 255].map(o => o + P.phase + phaseOffset);
+  const L = P.levels, sat = P.sat;
+  const n = W * H;
+  const w = new Float32Array(n * 3);
+  for (let p = 0; p < n; p++) {
+    let mean = 0;
+    for (let c = 0; c < 3; c++) {
+      const i = p * 3 + c;
+      const x = low[i] + P.detail * (low[i] - wide[i]);
+      let v = ((x * ks[c] + offs[c]) % 256 + 256) % 256;
+      if (fold) v = (v > 128 ? 256 - v : v) * 2 - 1e-3;
+      // 3. posterize to hard-edged blobs
+      v = Math.floor(v / 256 * L) / (L - 1) * 255;
+      w[i] = v; mean += v;
+    }
+    mean /= 3;
+    for (let c = 0; c < 3; c++) w[p * 3 + c] = mean + sat * (w[p * 3 + c] - mean);
+  }
+
+  // 4. vertical streaks: in each column, a flat run repeats the colour at its top
+  if (P.flat > 0) {
+    const std = localStd();
+    for (let x = 0; x < W; x++) {
+      let y = 0;
+      while (y < H) {
+        if (std[y * W + x] >= P.flat) { y++; continue; }
+        const y0 = y;
+        while (y < H && std[y * W + x] < P.flat) y++;
+        if (y - y0 >= P.minrun) {
+          const b = (y0 * W + x) * 3;
+          const col = [0, 1, 2].map(c => w[b + c] * (1 + (rnd() * 2 - 1) * P.drift));
+          for (let yy = y0; yy < y; yy++) { const i = (yy * W + x) * 3; w[i] = col[0]; w[i + 1] = col[1]; w[i + 2] = col[2]; }
+        }
+      }
+    }
+  }
+
+  // 5. squash into a dull range
+  const out = $("out");
+  if (out.width !== W || out.height !== H) { out.width = W; out.height = H; }
+  const g = out.getContext("2d");
+  const id = g.createImageData(W, H), d = id.data, sc = (P.ceil - P.floor) / 255;
+  for (let p = 0; p < n; p++) {
+    d[p * 4] = P.floor + w[p * 3] * sc; d[p * 4 + 1] = P.floor + w[p * 3 + 1] * sc;
+    d[p * 4 + 2] = P.floor + w[p * 3 + 2] * sc; d[p * 4 + 3] = 255;
+  }
+  g.putImageData(id, 0, 0);
+  outBuf = id;
+  $("status").textContent = `${W}×${H} · ${(performance.now() - t0).toFixed(0)} ms`;
+}
+
+// ---------- loop (webcam / animation) ----------
+let raf = 0, last = 0;
+function loop(ts = 0) {
+  cancelAnimationFrame(raf);
+  const animating = $("anim").checked;
+  if (!video && !animating) return;
+  if (animating) phaseOffset += (ts - (last || ts)) / 1000 * +$("speed").value * 40;
+  last = ts;
+  if (video && video.readyState >= 2) {
+    srcCanvas.getContext("2d").drawImage(video, 0, 0, srcCanvas.width, srcCanvas.height);
+    flatStd = null; prepare();
+  }
+  render();
+  raf = requestAnimationFrame(loop);
+}
+
+// ---------- UI ----------
+for (const k of KNOBS) $(k).addEventListener("input", () => {
+  syncLabels();
+  if (k === "size") { prepare(); flatStd = null; }
+  if (!video && !$("anim").checked) render();
+});
+$("wave").addEventListener("change", render);
+$("preset").addEventListener("change", e => applyPreset(e.target.value));
+$("anim").addEventListener("change", () => { last = 0; loop(); });
+
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+$("file").onchange = e => e.target.files[0] && readFile(e.target.files[0]);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); e.dataTransfer.files[0] && readFile(e.dataTransfer.files[0]); };
+document.addEventListener("paste", e => {
+  const f = [...e.clipboardData.files].find(f => f.type.startsWith("image/")); if (f) readFile(f);
+});
+function readFile(f) {
+  const img = new Image();
+  img.onload = () => { flatStd = null; loadImage(img); URL.revokeObjectURL(img.src); };
+  img.src = URL.createObjectURL(f);
+}
+$("demo").onclick = () => { flatStd = null; demo(); };
+$("cam").onclick = startCam;
+
+$("png").onclick = () => {
+  $("out").toBlob(b => { const a = document.createElement("a"); a.href = URL.createObjectURL(b);
+    a.download = "marble-glitch.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
+};
+
+$("rec").onclick = () => {
+  if (!window.MediaRecorder) { $("status").textContent = "MediaRecorder not supported here"; return; }
+  if (!$("anim").checked && !video) { $("anim").checked = true; last = 0; loop(); }
+  const rec = new MediaRecorder($("out").captureStream(30), { mimeType: MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm" });
+  const chunks = []; rec.ondataavailable = e => chunks.push(e.data);
+  rec.onstop = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(chunks, { type: "video/webm" }));
+    a.download = "marble-glitch.webm"; a.click(); $("rec").classList.remove("on"); };
+  $("rec").classList.add("on"); rec.start(); setTimeout(() => rec.stop(), 4000);
+};
+
+// Hold to see the source
+const cmp = $("compare");
+const showSrc = () => { const g = $("out").getContext("2d"); g.drawImage(srcCanvas, 0, 0, W, H); };
+const showOut = () => { if (outBuf) $("out").getContext("2d").putImageData(outBuf, 0, 0); };
+cmp.onpointerdown = showSrc; cmp.onpointerup = cmp.onpointerleave = showOut;
+
+applyPreset("ref");
+demo();
+</script>
+</body>
+</html>
