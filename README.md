@@ -8,6 +8,7 @@ Image effects that run in the browser. The home page lets you pick one:
 | :--- | :--- | :--- |
 | **[TEXT](https://saulofilho.github.io/ascii/text/)** | Images, animated GIFs, video and webcam to ASCII art | text, PNG, animated GIF |
 | **[MARBLE](https://saulofilho.github.io/ascii/marble/)** | Wrap-around contour glitch: grey-violet marble, vertical streaks in flat areas | PNG, WebM |
+| **[DRIP](https://saulofilho.github.io/ascii/drip/)** | Smooth areas melt down in long colour streaks, textures turn to rainbow noise | PNG, WebM |
 
 **Live:** https://saulofilho.github.io/ascii/
 
@@ -109,6 +110,31 @@ offset over time, so the contours flow.
 
 ---
 
+# DRIP: melting streaks
+
+Smooth areas of the photo melt down the column in long colour streaks that change hue as they fall; textured areas
+(foliage, rock, fabric) stay in place as rainbow noise and drip into the streaks below them.
+
+- **Inputs:** still images (drop, pick or paste), webcam, a built-in demo
+- **Presets:** Reference (red melt), Long rain, Acid, Pastel, Clean melt, Rising
+- **Export:** PNG of the frame, 4 s WebM with the melt breathing; hold *original* to compare
+
+## How it works
+
+1. **Rainbow texture.** Each channel's own high-pass (photo − blur) is boosted by *chroma noise*, minus the grey part,
+   so detail becomes colour, not contrast. R's detail is read a few px to the side and B's a few px above (*channel
+   shift*), so edges get rainbow fringes. *Sharpen* adds plain detail back; then saturation, brightness, hue rotate.
+2. **Where it melts.** The local standard deviation of brightness (radius 2) under *flat threshold* marks the
+   smooth areas.
+3. **Melt.** Going down each column (or up, with *direction*), a smooth pixel takes the colour carried from above
+   instead of its own, and each channel fades at its own rate: *fade* × a per-channel weight (*fade toward* — red
+   keeps R longest, so white turns pink, red, then dark) × a random factor per column (*column spread*). That is why
+   neighbouring columns differ while each one is a smooth gradient. A textured pixel resets the carried colour, so
+   every texture edge starts a new drip. *Leak* lets the photo seep back in.
+4. **Echo.** Inside a streak, the edge above repeats as a ghost *echo gap* px lower, and fainter twice as low.
+
+---
+
 ## Usage
 
 Open the [live site](https://saulofilho.github.io/ascii/), or run it locally:
@@ -138,6 +164,8 @@ index.html             home: pick an effect
 text/index.html        TEXT, the whole app: markup, styles, converter, GIF encoder
 marble/index.html      MARBLE, the whole app: markup, styles, effect
 marble/preview.png     MARBLE's card image on the home
+drip/index.html        DRIP, the whole app: markup, styles, effect
+drip/preview.jpg       DRIP's card image on the home
 og.png                 1200×630 share image (Open Graph / Twitter card)
 favicon-32.png         browser tab icon
 apple-touch-icon.png   iOS home screen icon (180×180)
