@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="theme-color" content="#111111">
+<meta name="theme-color" content="#f1d3d3">
 <!-- share preview (Open Graph / Twitter) -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ASCII///LAB">
@@ -25,85 +25,532 @@
 <meta name="twitter:description" content="ASCII art with GIF export, a wrap-around marble glitch and a melting drip. In the browser, no dependencies.">
 <meta name="twitter:image" content="https://saulofilho.github.io/ascii/og.png">
 <style>
-  :root { --bg:#f4f2ee; --fg:#111; --muted:#777; --line:#d8d4cc; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
-  .wrap { max-width:980px; margin:0 auto; padding:48px 24px 64px; }
-  h1 { font:700 clamp(28px, 6vw, 52px)/1 ui-monospace, Menlo, monospace; margin:0 0 10px; letter-spacing:-.02em; }
-  .sub { color:var(--muted); margin:0 0 36px; max-width:52ch; }
-  .label { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 12px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:20px; }
-  a.card { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:6px; background:#fff;
-           color:inherit; text-decoration:none; overflow:hidden; transition:border-color .15s, transform .15s; }
-  a.card:hover, a.card:focus-visible { border-color:var(--fg); transform:translateY(-2px); outline:none; }
-  .pv { aspect-ratio:8/5; display:flex; align-items:center; justify-content:center; overflow:hidden;
-        border-bottom:1px solid var(--line); background:var(--bg); }
-  .pv img { width:100%; height:100%; object-fit:cover; display:block; image-rendering:pixelated; }
-  .pv pre { margin:0; font:8.5px/1 ui-monospace, "SF Mono", Menlo, monospace; white-space:pre; }
-  .body { padding:14px 16px 16px; }
-  .name { font:700 15px ui-monospace, Menlo, monospace; display:flex; justify-content:space-between; align-items:baseline; }
-  .name span { font-weight:400; font-size:12px; color:var(--muted); }
-  .body p { margin:6px 0 10px; color:#333; font-size:13px; }
-  .tags { display:flex; gap:6px; flex-wrap:wrap; }
-  .tags i { font:normal 11px ui-monospace, Menlo, monospace; color:var(--muted); border:1px solid var(--line);
-            border-radius:3px; padding:1px 6px; }
-  footer { margin-top:48px; color:var(--muted); font-size:12px; }
-  footer a { color:inherit; }
+  /* Retro desktop: pastel scanline wallpaper, cream windows, dock of pixel icons. */
+  :root {
+    --desk:#f1d3d3; --cream:#f8f1e7; --paper:#fffaf3; --ink:#1f1b1b; --soft:#6d6460;
+    --line:#1f1b1b; --hair:#d9cfc3; --sky:#bfe3ef; --sun:#f6e7a6; --rose:#e9a2b3;
+    --mono:"Courier New", Courier, ui-monospace, Menlo, monospace;
+    --serif:"Times New Roman", Times, Georgia, serif;
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; color:var(--ink); font:13px/1.45 var(--mono); overflow:hidden;
+         background:var(--desk)
+           repeating-linear-gradient(0deg, rgba(255,255,255,.22) 0 1px, transparent 1px 3px); }
+  a { color:inherit; }
+  button { font:inherit; color:inherit; }
+
+  /* ---------- top tabs ---------- */
+  .tab { position:fixed; top:0; z-index:9000; display:flex; height:26px; background:var(--cream);
+         border:1px solid var(--line); border-top:0; font-size:11px; letter-spacing:.04em; text-transform:uppercase; }
+  .tab > * { display:flex; align-items:center; gap:6px; padding:0 10px; border:0; background:none; cursor:pointer; text-decoration:none; }
+  .tab > * + * { border-left:1px solid var(--line); }
+  .tab.left { left:0; border-left:0; border-radius:0 0 6px 0; }
+  .tab.right { right:0; border-right:0; border-radius:0 0 0 6px; }
+  .tab .logo { background:var(--ink); color:var(--cream); font-weight:700; font-size:14px; padding:0 8px; }
+  .tab button:hover, .tab a:hover { background:var(--sky); }
+
+  /* ---------- windows ---------- */
+  #desk { position:fixed; inset:0; }
+  .win { position:absolute; z-index:1; left:var(--x, 40px); top:var(--y, 50px); width:var(--w, 420px); max-width:calc(100vw - 16px);
+         background:var(--cream); border:1px solid var(--line); border-radius:7px;
+         box-shadow:0 1px 0 rgba(255,255,255,.6) inset, 3px 4px 0 rgba(31,27,27,.12); display:flex; flex-direction:column; }
+  .win[hidden] { display:none; }
+  .win.pop { animation:pop .16s ease-out; }
+  @keyframes pop { from { transform:scale(.96); opacity:.4; } }
+  .bar { display:flex; align-items:center; gap:8px; height:24px; padding:0 8px; cursor:grab; user-select:none; touch-action:none; }
+  .bar:active { cursor:grabbing; }
+  .bar .x { width:16px; height:16px; padding:0; border:0; background:none; cursor:pointer; font-size:15px; line-height:14px; }
+  .bar .x:hover { background:var(--rose); border-radius:3px; }
+  .bar .grip { flex:1; height:9px; margin:0 6px; opacity:.5;
+               background:repeating-linear-gradient(0deg, var(--ink) 0 1px, transparent 1px 3px); }
+  .bar .title { font:700 17px/1 var(--serif); text-transform:uppercase; letter-spacing:-.02em;
+                transform:scaleX(.82); transform-origin:right center; white-space:nowrap; }
+  .content { padding:0 6px 6px; display:flex; flex-direction:column; gap:6px; min-height:0; }
+  .pane { background:var(--paper); border:1px solid var(--line); border-radius:4px; }
+
+  /* ---------- LAB TV ---------- */
+  .screen { position:relative; background:#0d0c0c; border-radius:4px 4px 0 0; overflow:hidden; aspect-ratio:8/5; }
+  .screen canvas, .screen img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  .screen [hidden] { display:none; }
+  .screen img { animation:drift 14s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform:scale(1.02) translate(0,0); } to { transform:scale(1.12) translate(-3%, 2%); } }
+  .screen::after { content:""; position:absolute; inset:0; pointer-events:none; mix-blend-mode:multiply;
+                   background:radial-gradient(circle, rgba(0,0,0,.28) .9px, transparent 1.3px) 0 0/3px 3px; }
+  .bug { position:absolute; left:10px; top:8px; z-index:2; font:700 italic 16px/1 var(--serif); color:var(--ink);
+         background:var(--paper); border:1px solid var(--ink); border-radius:3px; padding:3px 6px 2px;
+         box-shadow:2px 2px 0 var(--rose); letter-spacing:-.02em; }
+  .bug small { display:block; font:700 9px var(--mono); font-style:normal; letter-spacing:.1em; color:#c2546f; }
+  .fileline { display:flex; align-items:center; gap:6px; height:18px; padding:0 4px; margin-top:-6px;
+              background:#0d0c0c; color:#d8d0c8; font-size:10px; border-radius:0 0 4px 4px; }
+  .fileline span:last-child { margin-left:auto; }
+  .info { padding:8px 10px; display:flex; justify-content:space-between; gap:10px; }
+  .info b { font-size:14px; }
+  .info p { margin:2px 0 0; font-size:11px; color:var(--soft); }
+  .meter { display:flex; align-items:flex-end; gap:2px; height:22px; }
+  .meter i { width:3px; background:var(--ink); height:20%; transition:height .12s; }
+  .controls { display:flex; gap:6px; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:4px; overflow:hidden; background:var(--paper); }
+  .seg button { width:38px; height:30px; border:0; background:none; cursor:pointer; font-size:12px; }
+  .seg button + button { border-left:1px solid var(--line); }
+  .seg button:hover { background:var(--sun); }
+  .seg button.on { background:var(--sky); }
+  .launch { flex:1; border:1px solid var(--line); border-radius:4px; background:var(--rose); cursor:pointer;
+            font-weight:700; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:6px; min-height:30px; }
+  .launch:hover { background:var(--sun); }
+  .chan { display:flex; align-items:center; justify-content:space-between; padding:4px 8px; font-size:11px; }
+  .chan select { font:inherit; border:1px solid var(--line); border-radius:3px; background:var(--cream); padding:1px 4px; }
+  .live { font-size:9px; border:1px solid var(--line); border-radius:3px; padding:0 4px; background:var(--sun); }
+
+  /* ---------- EFFECTS ---------- */
+  .banner { position:relative; height:86px; border-radius:4px; overflow:hidden; border:1px solid var(--line);
+            background:#2a2530 url(marble/preview.png) center 40%/cover; }
+  .banner::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(20,14,20,.55), rgba(20,14,20,.05)); }
+  .banner h2 { position:absolute; left:14px; bottom:8px; margin:0; z-index:1; color:#fff8ee;
+               font:italic 400 44px/1 var(--serif); letter-spacing:-.03em; text-shadow:0 2px 0 rgba(0,0,0,.25); }
+  .list { max-height:min(330px, calc(100vh - 290px)); overflow-y:auto; padding:0 10px; }
+  .item { display:block; padding:10px 0; text-decoration:none; border-bottom:1px dashed var(--hair); }
+  .item:last-child { border-bottom:0; }
+  .item:hover .itl { background:var(--sun); }
+  .itl { display:flex; justify-content:space-between; font-weight:700; font-size:13px; padding:0 2px; border-radius:2px; }
+  .item p { margin:4px 2px; font-size:12px; }
+  .ok { font-size:11px; color:var(--soft); display:flex; gap:12px; flex-wrap:wrap; margin:0 2px; }
+  .ok span::before { content:"✓ "; color:var(--ink); }
+  .wide { border:1px solid var(--line); border-radius:4px; background:var(--paper); cursor:pointer; padding:7px;
+          text-align:center; font-weight:700; text-decoration:none; display:block; }
+  .wide:hover { background:var(--sky); }
+
+  /* scrollbars */
+  .list::-webkit-scrollbar, .doc::-webkit-scrollbar { width:13px; }
+  .list::-webkit-scrollbar-track, .doc::-webkit-scrollbar-track { border-left:1px solid var(--line);
+      background:repeating-linear-gradient(45deg, var(--paper) 0 2px, var(--hair) 2px 3px); }
+  .list::-webkit-scrollbar-thumb, .doc::-webkit-scrollbar-thumb { background:var(--sun); border:1px solid var(--line); border-radius:3px; }
+
+  /* ---------- documents ---------- */
+  .doc { padding:12px 14px; max-height:min(420px, calc(100vh - 170px)); overflow-y:auto; font-size:12.5px; }
+  .doc h3 { font:700 22px/1.1 var(--serif); letter-spacing:-.02em; margin:0 0 8px; }
+  .doc h4 { margin:14px 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.06em; }
+  .doc p { margin:0 0 8px; }
+  .doc code, .doc kbd { background:var(--cream); border:1px solid var(--hair); border-radius:3px; padding:0 4px; font-size:11.5px; }
+  .log { list-style:none; margin:0; padding:0; }
+  .log li { display:grid; grid-template-columns:86px 1fr; gap:8px; padding:7px 0; border-bottom:1px dashed var(--hair); }
+  .log time { font-size:11px; color:var(--soft); }
+  .log b { display:block; }
+  .copyrow { display:flex; gap:6px; margin:6px 0 10px; }
+  .copyrow input { flex:1; min-width:0; font:inherit; font-size:11.5px; border:1px solid var(--line); border-radius:3px; padding:4px 6px; background:var(--cream); }
+  .copyrow button { border:1px solid var(--line); border-radius:3px; background:var(--sun); cursor:pointer; padding:0 10px; }
+  .copyrow button:hover { background:var(--sky); }
+  .doc img { width:100%; border:1px solid var(--line); border-radius:3px; display:block; }
+
+  /* ---------- dock ---------- */
+  .dock { position:fixed; left:50%; bottom:0; transform:translateX(-50%); z-index:9000; display:flex;
+          background:var(--cream); border:1px solid var(--line); border-bottom:0; border-radius:6px 6px 0 0; max-width:100vw; overflow-x:auto; }
+  .dock > * { width:66px; flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+              height:58px; border:0; background:none; cursor:pointer; text-decoration:none; font-size:10.5px; }
+  .dock > * + * { border-left:1px solid var(--line); }
+  .dock > *:hover, .dock > *.open { background:#fff; }
+  .dock > *.open::after { content:""; width:4px; height:4px; background:var(--ink); border-radius:50%; margin-top:-3px; }
+  .dock svg { width:32px; height:32px; image-rendering:pixelated; }
+  .dock .sep { width:6px; background:repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 3px); cursor:default; padding:0; }
+  .dock .sep:hover { background:repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 3px); }
+
+  /* ---------- boot splash ---------- */
+  #boot { position:fixed; inset:0; z-index:10000; display:grid; place-items:center; cursor:pointer; }
+  #boot .win { position:relative; left:auto; top:auto; width:340px; padding-bottom:4px; }
+  #boot .card { padding:16px 18px 14px; text-align:center; }
+  #boot pre { margin:0 auto 8px; font:700 7px/1 ui-monospace, Menlo, monospace; display:inline-block; text-align:left; }
+  #boot h1 { margin:4px 0 0; font:700 26px/1 var(--serif); letter-spacing:-.03em; }
+  #boot .ver { font-size:11px; color:var(--soft); margin:2px 0 10px; }
+  #boot .cred { font-size:10px; color:var(--soft); margin:0 0 12px; }
+  #boot .prog { height:12px; border:1px solid var(--line); border-radius:3px; overflow:hidden; background:var(--paper); }
+  #boot .prog i { display:block; height:100%; width:0; background:repeating-linear-gradient(45deg, var(--sky) 0 4px, #9fd0e2 4px 8px); transition:width .2s; }
+  #boot .step { display:flex; justify-content:space-between; font-size:10.5px; margin-top:5px; }
+  #boot.gone { animation:fade .25s forwards; }
+  @keyframes fade { to { opacity:0; visibility:hidden; } }
+
+  /* ---------- small screens: windows stack in a column ---------- */
+  @media (max-width: 760px) {
+    body { overflow:auto; }
+    #desk { position:static; padding:38px 8px 84px; display:flex; flex-direction:column; gap:12px; }
+    .win { position:relative; left:auto !important; top:auto !important; width:auto !important; max-width:none; }
+    .bar { cursor:default; }
+    .dock { left:0; transform:none; width:100%; border-radius:0; }
+    .tab.right .date { display:none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .screen img { animation:none; } .win.pop { animation:none; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>ASCII///LAB</h1>
-  <p class="sub">Image effects that run in your browser. Drop a photo, a GIF or your webcam in, tweak, export.
-    Nothing is uploaded; each effect is one page with no dependencies.</p>
 
-  <p class="label">Pick an effect</p>
-  <div class="grid">
-    <a class="card" href="text/">
-      <div class="pv"><pre aria-hidden="true">
-                 ,0000000000,
-              00000000BB@@@@BB00
-            000000BB@QQWWMMMMMWQBB
-          000000B@QQWM##UU$$$$$U0MQ
-         000000B@QWM#UU$AXXZ2772XAUM@
-        000000B@QWM#U$AXZ2zci;::;i2A#Q
-       000000B@QWM#U$AXZ7vi;,     .vA#@
-       00000B@QWM#UU$AX2vi;,       ,7$W
-      000000B@QWM#U$AXZ7vi;,       .zAMB
-      000000B@QWM#U$AXX2zcr:.      r7$M@
-      000000B@QWM#UU$AXZ7vcr;,,.,:rzXUMB
-      000000B@@QWM#U$AAXZ7zvciiicv7X$#Q0
-      0000000B@QWWM#U$$AXXZ22772ZXA$#W@B
-       0000000B@QWWM##U$$AAAXXAAA$U#W@0
-       c0000000B@QQWMM##UUU$$$UU##WQ@0c
-        00000000BB@QQWWMMMM#MMMMWQ@B00
-         200000000BB@@QQQQQQQQQ@@B007</pre></div>
-      <div class="body">
-        <div class="name">TEXT <span>01</span></div>
-        <p>Image to ASCII art: a grid of characters picked by brightness or by shape. Ramps, dithering, colour themes.</p>
-        <div class="tags"><i>image</i><i>GIF</i><i>video</i><i>webcam</i><i>→ text · PNG · GIF</i></div>
-      </div>
-    </a>
-
-    <a class="card" href="marble/">
-      <div class="pv"><img src="marble/preview.png" alt="A sphere over hills, turned into grey-violet marble contours with vertical streaks in the sky" width="480" height="300"></div>
-      <div class="body">
-        <div class="name">MARBLE <span>02</span></div>
-        <p>Brightness × gain, wrapped at 256: every step of light becomes a contour in a new hue. Flat areas tear into vertical streaks.</p>
-        <div class="tags"><i>image</i><i>webcam</i><i>animated</i><i>→ PNG · WebM</i></div>
-      </div>
-    </a>
-    <a class="card" href="drip/">
-      <div class="pv"><img src="drip/preview.jpg" alt="A sphere over hills melting into long vertical colour streaks, the ground turned to rainbow noise" width="480" height="300"></div>
-      <div class="body">
-        <div class="name">DRIP <span>03</span></div>
-        <p>Smooth areas melt down the column, each channel fading at its own rate; textures turn to rainbow noise and drip.</p>
-        <div class="tags"><i>image</i><i>webcam</i><i>animated</i><i>→ PNG · WebM</i></div>
-      </div>
-    </a>
-  </div>
-
-  <footer>Open source on <a href="https://github.com/saulofilho/ascii">GitHub</a>.</footer>
+<div class="tab left">
+  <button class="logo" data-open="w-readme" aria-label="About ASCII///LAB">@</button>
+  <button data-open="w-effects">ASCII///LAB</button>
 </div>
+<div class="tab right">
+  <span class="date" id="date"></span>
+  <span id="clock"><svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5.5" fill="#f6e7a6" stroke="#1f1b1b"/><path d="M6.5 3v3.5h2.5" fill="none" stroke="#1f1b1b"/></svg><span id="time"></span></span>
+</div>
+
+<main id="desk">
+
+  <!-- LAB TV: rotates through the effects, TEXT runs live -->
+  <section class="win" id="w-tv" aria-label="Lab TV" style="--w:520px">
+    <header class="bar"><button class="x" aria-label="Close Lab TV">×</button><span class="grip"></span><span class="title">Lab TV</span></header>
+    <div class="content">
+      <div class="screen" id="screen">
+        <div class="bug">LAB<i>tv</i><small id="bugch">CH 01</small></div>
+        <canvas id="tv" width="480" height="300" aria-label="Live ASCII rendering of an animated sphere"></canvas>
+        <img id="still" alt="" hidden>
+      </div>
+      <div class="fileline"><span>◂ ▸</span><span id="fname">demo.canvas</span><span id="fsize">480×300</span></div>
+      <div class="pane info">
+        <div><b id="ttl">TEXT · Image to ASCII</b><p id="sub">Running live in this window. Every frame, re-typed.</p></div>
+        <div class="meter" id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="controls">
+        <div class="seg">
+          <button id="prev" aria-label="Previous channel">⏮</button>
+          <button id="play" class="on" aria-label="Pause channel rotation">❚❚</button>
+          <button id="next" aria-label="Next channel">⏭</button>
+        </div>
+        <a class="launch" id="open" href="text/">Open this effect ↗</a>
+      </div>
+      <div class="pane chan">
+        <label>Channel:
+          <select id="chsel" aria-label="Channel">
+            <option value="0">01 TEXT</option><option value="1">02 MARBLE</option><option value="2">03 DRIP</option>
+          </select>
+        </label>
+        <span class="live" id="livetag">LIVE</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- THE EFFECTS -->
+  <section class="win" id="w-effects" aria-label="The effects" style="--w:360px">
+    <header class="bar"><button class="x" aria-label="Close effects">×</button><span class="grip"></span><span class="title">The Effects</span></header>
+    <div class="content">
+      <div class="banner"><h2>Effects</h2></div>
+      <div class="pane list">
+        <a class="item" href="text/">
+          <div class="itl">TEXT 01 <span>›</span></div>
+          <p>Images, animated GIFs, video and webcam to ASCII art: characters picked by brightness or by shape.</p>
+          <div class="ok"><span>GIF export</span><span>Ramps &amp; dither</span><span>Webcam</span></div>
+        </a>
+        <a class="item" href="marble/">
+          <div class="itl">MARBLE 02 <span>›</span></div>
+          <p>Brightness × gain, wrapped at 256: every step of light becomes a contour. Flat areas tear into vertical streaks.</p>
+          <div class="ok"><span>WebM export</span><span>6 presets</span><span>Animated</span></div>
+        </a>
+        <a class="item" href="drip/">
+          <div class="itl">DRIP 03 <span>›</span></div>
+          <p>Smooth areas melt down the column, each channel fading at its own rate. Textures turn to rainbow noise.</p>
+          <div class="ok"><span>WebM export</span><span>6 presets</span><span>Animated</span></div>
+        </a>
+      </div>
+      <a class="wide" href="text/">Open the lab ›</a>
+    </div>
+  </section>
+
+  <!-- READ ME -->
+  <section class="win" id="w-readme" aria-label="Read me" style="--w:400px" hidden>
+    <header class="bar"><button class="x" aria-label="Close read me">×</button><span class="grip"></span><span class="title">Read Me</span></header>
+    <div class="content">
+      <div class="pane doc">
+        <h3>Image effects that run in your browser.</h3>
+        <p>Drop in a photo, a GIF, a video or your webcam. Turn the knobs. Export a PNG, an animated GIF or a WebM loop.</p>
+        <h4>Nothing leaves your machine</h4>
+        <p>Every pixel is processed on a <code>&lt;canvas&gt;</code> in this tab. There is no server, no upload, no account.</p>
+        <h4>One file per effect</h4>
+        <p>Each effect is a single <code>index.html</code>: no framework, no build step, no dependencies. TEXT even ships its own GIF encoder, written from scratch.</p>
+        <h4>How to use it</h4>
+        <p>Pick an effect from the dock or from <b>The Effects</b>. Drag, paste (<kbd>⌘V</kbd>) or pick an image; hold <i>original</i> to compare. On this desktop, drag windows by their title bar.</p>
+        <h4>Open source</h4>
+        <p>Code and write-ups of how each effect works are on <a href="https://github.com/saulofilho/ascii">GitHub</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHANGELOG -->
+  <section class="win" id="w-log" aria-label="Changelog" style="--w:340px" hidden>
+    <header class="bar"><button class="x" aria-label="Close changelog">×</button><span class="grip"></span><span class="title">Changelog</span></header>
+    <div class="content">
+      <div class="pane doc">
+        <ul class="log">
+          <li><time>05 Dec 2026</time><div><b>DRIP</b>Melting streaks with per-channel fade and rainbow textures.</div></li>
+          <li><time>05 Dec 2026</time><div><b>MARBLE</b>Wrap-around contour glitch with vertical streaks.</div></li>
+          <li><time>03 Dec 2026</time><div><b>Icons &amp; share card</b>Favicon, touch icons and the link preview image.</div></li>
+          <li><time>03 Dec 2026</time><div><b>TEXT</b>Image, GIF, video and webcam to ASCII, with a hand-written GIF encoder.</div></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SOURCE -->
+  <section class="win" id="w-source" aria-label="Source code" style="--w:360px" hidden>
+    <header class="bar"><button class="x" aria-label="Close source">×</button><span class="grip"></span><span class="title">Source</span></header>
+    <div class="content">
+      <div class="pane doc">
+        <h3>Take it home.</h3>
+        <p>Clone it and serve the folder; any static server works.</p>
+        <div class="copyrow"><input readonly value="git clone https://github.com/saulofilho/ascii.git" aria-label="Clone command"><button data-copy>Copy</button></div>
+        <div class="copyrow"><input readonly value="python3 -m http.server 8000" aria-label="Serve command"><button data-copy>Copy</button></div>
+        <p>The README explains, step by step, how every effect works.</p>
+      </div>
+      <a class="wide" href="https://github.com/saulofilho/ascii">View on GitHub ›</a>
+    </div>
+  </section>
+
+  <!-- SHARE -->
+  <section class="win" id="w-share" aria-label="Share" style="--w:340px" hidden>
+    <header class="bar"><button class="x" aria-label="Close share">×</button><span class="grip"></span><span class="title">Share</span></header>
+    <div class="content">
+      <div class="pane doc">
+        <p>Send the lab to a friend. The link unfurls with this card:</p>
+        <img src="og.png" alt="Share card: ASCII art of a sphere next to the ASCII///LAB title" width="1200" height="630" loading="lazy">
+        <div class="copyrow" style="margin-top:10px"><input readonly value="https://saulofilho.github.io/ascii/" aria-label="Link"><button data-copy>Copy</button></div>
+      </div>
+      <button class="wide" id="native-share" hidden>Share…</button>
+    </div>
+  </section>
+</main>
+
+<nav class="dock" aria-label="Dock">
+  <button data-open="w-tv" data-icon="tv">Lab TV</button>
+  <button data-open="w-effects" data-icon="box">Effects</button>
+  <span class="sep" aria-hidden="true"></span>
+  <a href="text/" data-icon="text">Text</a>
+  <a href="marble/" data-icon="marble">Marble</a>
+  <a href="drip/" data-icon="drip">Drip</a>
+  <span class="sep" aria-hidden="true"></span>
+  <button data-open="w-readme" data-icon="doc">Read me</button>
+  <button data-open="w-log" data-icon="cal">Changelog</button>
+  <button data-open="w-source" data-icon="disk">Source</button>
+  <button data-open="w-share" data-icon="mail">Share</button>
+</nav>
+
+<div id="boot" role="dialog" aria-label="Loading">
+  <div class="win">
+    <div class="card">
+<pre aria-hidden="true">      ,0000000,
+   0000BB@@@@BB00
+ 000B@QWM##UU$U0MQ
+000B@QWM#U$AXZ2A#Q
+000B@QWM#U$AX:  ,W@
+ 000B@QWM#UU$AXXUMB
+   0000BB@@QQ@@B0</pre>
+      <h1>ASCII///LAB</h1>
+      <div class="ver">Image Effects Kit · Version 3</div>
+      <p class="cred">Text · Marble · Drip<br>No uploads. No dependencies. One &lt;canvas&gt;.</p>
+      <div class="prog"><i id="bar"></i></div>
+      <div class="step"><span id="step">Warming up the phosphor</span><span id="pct">0%</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* ---------- pixel icons (16×16 maps → crisp SVG) ---------- */
+const PAL = { k:'#1f1b1b', w:'#fffaf3', g:'#cfc6ba', p:'#e9a2b3', r:'#d9424b', b:'#7fc4dc', y:'#f6d76e',
+              v:'#8f7bb8', l:'#d6c8ee', n:'#3fa078', o:'#e98a3c', d:'#2c2730' };
+const ICONS = {
+  tv:   ['....k.....k.....','.....k...k......','......k.k.......','.kkkkkkkkkkkkkk.','.kooooooooooook.','.kokbbbbbbbbkok.','.kokbwbbbbbbkok.','.kokbbbbbbpbkok.','.kokbbbbbppbkok.','.kokbbbbbbbbkok.','.kokkkkkkkkkkok.','.kooooooooooyok.','.kkkkkkkkkkkkkk.','..kk........kk..'],
+  box:  ['................','...kkkkkkkkkk...','..kyyyyyyyyyyk..','.kkkkkkkkkkkkkk.','.kwwwwwwwwwwwwk.','.kwkkkwwkkkkwwk.','.kwwwwwwwwwwwwk.','.kwkkkkwwkkkwwk.','.kwwwwwwwwwwwwk.','.kwkkwwkkkkkwwk.','.kwwwwwwwwwwwwk.','.kkkkkkkkkkkkkk.'],
+  text: ['................','.kkkkkkkkkkkkkk.','.kggggggggggggk.','.kgddddddddddgk.','.kgdndnndnnddgk.','.kgddddddddddgk.','.kgdnndndnnndgk.','.kgddddddddddgk.','.kgdndnnnddddgk.','.kgddddddddddgk.','.kggggggggggggk.','.kgggggggggpggk.','.kkkkkkkkkkkkkk.','......kggk......','....kkkkkkkk....'],
+  marble:['................','.....kkkkkk.....','...kkllllvvkk...','..kllvvvllllvk..','..klvllllvvllk..','.klvlwwllllvllk.','.klvlwlvvvlvllk.','.kllvlvllvlvvlk.','.kvllvlvvlvllvk.','.kvlllvllvlllvk.','..kvvlllvvlllk..','..kllvvvlllvvk..','...kkllllvvkk...','.....kkkkkk.....'],
+  drip: ['.......kk.......','......krrk......','......krrk......','.....krrrrk.....','.....kwprrk.....','....kwpprrrk....','....kpprrrrk....','....krrrrrrk....','.....krrrrk.....','......kkkk......','..kk.......kk...','.kppk.....kppk..','.kppk......kk...','..kk............'],
+  doc:  ['................','..kkkkkkkkk.....','..kwwwwwwwkk....','..kwkkkkwwkwk...','..kwwwwwwwkkkk..','..kwkkkkkkwwwk..','..kwwwwwwwwwwk..','..kwkkkkkkkwwk..','..kwwwwwwwwwwk..','..kwkkkkkwwwwk..','..kwwwwwwwwwwk..','..kwkkkkkkkwwk..','..kwwwwwwwwwwk..','..kkkkkkkkkkkk..'],
+  cal:  ['................','...k.k....k.k...','.kkkkkkkkkkkkkk.','.krrrrrrrrrrrrk.','.krrrrrrrrrrrrk.','.kkkkkkkkkkkkkk.','.kwwwwwwwwwwwwk.','.kwkwkwkwkwkwwk.','.kwwwwwwwwwwwwk.','.kwkwkwkwbbkwwk.','.kwwwwwwwbbwwwk.','.kwkwkwkwkwkwwk.','.kwwwwwwwwwwwwk.','.kkkkkkkkkkkkkk.'],
+  disk: ['................','.kkkkkkkkkkkkk..','.kbbkwwwwwkbbbk.','.kbbkwwwkwkbbbk.','.kbbkwwwkwkbbbk.','.kbbkwwwwwkbbbk.','.kbbbkkkkkbbbbk.','.kbbbbbbbbbbbbk.','.kbbwwwwwwwwbbk.','.kbbwkkkkkkwbbk.','.kbbwwwwwwwwbbk.','.kbbwkkkkkkwbbk.','.kbbwwwwwwwwbbk.','.kkkkkkkkkkkkkk.'],
+  mail: ['................','................','.kkkkkkkkkkkkkk.','.kwkwwwwwwwwkwk.','.kwwkwwwwwwkwwk.','.kwwwkwwwwkwwwk.','.kwwwwkwwkwwwwk.','.kwwwkwkkwkwwwk.','.kwwkwwwwwwkwwk.','.kwkwwwwwwwwkwk.','.kkwwwwwwwwwwkk.','.kkkkkkkkkkkkkk.','..........pp....','.........pppp...','..........pp....'],
+};
+function svgIcon(rows) {
+  let r = '';
+  rows.forEach((row, y) => [...row.padEnd(16, '.').slice(0, 16)].forEach((c, x) => {
+    if (PAL[c]) r += `<rect x="${x}" y="${y + (16 - rows.length >> 1)}" width="1" height="1" fill="${PAL[c]}"/>`;
+  }));
+  return `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
+}
+document.querySelectorAll('[data-icon]').forEach(el => el.insertAdjacentHTML('afterbegin', svgIcon(ICONS[el.dataset.icon])));
+
+/* ---------- date + clock ---------- */
+function tick() {
+  const d = new Date();
+  $('date').textContent = d.toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short', year:'numeric' }).replace(',', '').toUpperCase();
+  $('time').textContent = d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
+}
+tick(); setInterval(tick, 10000);
+
+/* ---------- windows: open, close, focus, drag ---------- */
+const narrow = () => matchMedia('(max-width: 760px)').matches;
+let z = 10;
+function focusWin(w) { w.style.zIndex = ++z; }
+function syncDock() {
+  document.querySelectorAll('.dock [data-open]').forEach(b => b.classList.toggle('open', !$(b.dataset.open).hidden));
+}
+function openWin(id) {
+  const w = $(id);
+  if (w.hidden) {
+    w.hidden = false; w.classList.remove('pop'); void w.offsetWidth; w.classList.add('pop');
+    if (!w.dataset.placed && !narrow()) place(w);
+  }
+  focusWin(w); syncDock();
+  if (narrow()) w.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+// cascade newly opened windows around the middle of the desk
+let cascade = 0;
+function place(w) {
+  const W = innerWidth, H = innerHeight, ww = Math.min(w.offsetWidth, W - 16);
+  const x = Math.max(8, Math.min(W - ww - 8, W / 2 - ww / 2 + (cascade % 5) * 28 - 40));
+  const y = Math.max(36, Math.min(H - w.offsetHeight - 70, 70 + (cascade % 5) * 26));
+  w.style.left = x + 'px'; w.style.top = y + 'px'; w.dataset.placed = 1; cascade++;
+}
+document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => {
+  const w = $(b.dataset.open);
+  // a dock button toggles its window; tabs and links only open
+  if (b.closest('.dock') && !w.hidden && +w.style.zIndex === z) { w.hidden = true; syncDock(); return; }
+  openWin(b.dataset.open);
+}));
+document.querySelectorAll('.win .x').forEach(b => b.addEventListener('click', e => {
+  e.stopPropagation(); b.closest('.win').hidden = true; syncDock();
+}));
+document.querySelectorAll('#desk .win').forEach(w => {
+  w.addEventListener('pointerdown', () => focusWin(w));
+  const bar = w.querySelector('.bar');
+  bar.addEventListener('pointerdown', e => {
+    if (narrow() || e.target.closest('button')) return;
+    const r = w.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    bar.setPointerCapture(e.pointerId);
+    const move = ev => {
+      w.style.left = Math.max(-r.width + 80, Math.min(innerWidth - 80, ev.clientX - dx)) + 'px';
+      w.style.top = Math.max(28, Math.min(innerHeight - 90, ev.clientY - dy)) + 'px';
+    };
+    const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); };
+    bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up);
+  });
+});
+// first layout: TV left of centre, Effects to its right
+function layout() {
+  if (narrow()) return;
+  const W = innerWidth, tv = $('w-tv'), fx = $('w-effects');
+  const tvW = Math.min(520, W - 400), total = tvW + 16 + 360;
+  tv.style.width = Math.max(340, tvW) + 'px';
+  const x0 = Math.max(12, (W - total) / 2 - 30);
+  tv.style.left = x0 + 'px'; tv.style.top = '48px';
+  fx.style.left = Math.min(W - 372, x0 + Math.max(340, tvW) + 16) + 'px'; fx.style.top = '86px';
+  tv.dataset.placed = fx.dataset.placed = 1;
+  focusWin(tv); focusWin(fx);
+}
+layout(); syncDock();
+// placed while narrow (or never placed): lay out once the desk is wide; keep windows reachable on resize
+addEventListener('resize', () => {
+  if (narrow()) return;
+  if (!$('w-tv').dataset.placed) return layout();
+  document.querySelectorAll('#desk .win:not([hidden])').forEach(w => {
+    const r = w.getBoundingClientRect();
+    if (r.left > innerWidth - 80) w.style.left = Math.max(8, innerWidth - r.width - 8) + 'px';
+    if (r.top > innerHeight - 90) w.style.top = Math.max(36, innerHeight - r.height - 70) + 'px';
+  });
+});
+
+/* ---------- copy buttons + native share ---------- */
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+  const inp = b.previousElementSibling; inp.select();
+  try { await navigator.clipboard.writeText(inp.value); } catch { document.execCommand('copy'); }
+  b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1400);
+}));
+if (navigator.share) {
+  $('native-share').hidden = false;
+  $('native-share').onclick = () => navigator.share({ title:'ASCII///LAB', text:'Image effects in the browser', url:'https://saulofilho.github.io/ascii/' }).catch(() => {});
+}
+
+/* ---------- LAB TV ---------- */
+const CHANNELS = [
+  { name:'TEXT', title:'TEXT · Image to ASCII', sub:'Running live in this window. Every frame, re-typed.', href:'text/', file:'demo.canvas', live:true },
+  { name:'MARBLE', title:'MARBLE · Contour glitch', sub:'Light wrapped at 256 until it turns to stone.', href:'marble/', file:'preview.png', img:'marble/preview.png' },
+  { name:'DRIP', title:'DRIP · Melting streaks', sub:'Flat colour runs down the column, channel by channel.', href:'drip/', file:'preview.jpg', img:'drip/preview.jpg' },
+];
+let ch = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, lastSwitch = performance.now();
+function setChannel(i) {
+  ch = (i + CHANNELS.length) % CHANNELS.length; const c = CHANNELS[ch];
+  $('ttl').textContent = c.title; $('sub').textContent = c.sub; $('open').href = c.href;
+  $('fname').textContent = c.file; $('bugch').textContent = 'CH 0' + (ch + 1); $('chsel').value = ch;
+  $('livetag').textContent = c.live ? 'LIVE' : 'TAPE';
+  $('tv').hidden = !c.live; $('still').hidden = !!c.live;
+  if (c.img) { $('still').src = c.img; $('still').alt = c.title; }
+  lastSwitch = performance.now();
+}
+$('prev').onclick = () => setChannel(ch - 1);
+$('next').onclick = () => setChannel(ch + 1);
+$('chsel').onchange = e => setChannel(+e.target.value);
+$('play').onclick = () => {
+  playing = !playing; $('play').classList.toggle('on', playing);
+  $('play').textContent = playing ? '❚❚' : '▶'; $('play').setAttribute('aria-label', playing ? 'Pause channel rotation' : 'Play channel rotation');
+  lastSwitch = performance.now();
+};
+if (!playing) { $('play').classList.remove('on'); $('play').textContent = '▶'; }
+
+// live ASCII: a lit sphere drawn on a tiny canvas, re-typed as characters every frame
+const COLS = 80, ROWS = 30, RAMP = 'MW@#$BQ0ZUX2Azcvi7r;:,. ';
+const src = document.createElement('canvas'); src.width = COLS; src.height = ROWS;
+const sg = src.getContext('2d', { willReadFrequently:true });
+const tv = $('tv'), tg = tv.getContext('2d');
+function frame(now) {
+  const T = now / 1000;
+  if (playing && now - lastSwitch > 9000) setChannel(ch + 1);
+  if (!$('w-tv').hidden && CHANNELS[ch].live) {
+    // scene in a 160×120 space, squeezed to 80×30 cells (a character is ~0.6 as wide as tall)
+    sg.save(); sg.scale(COLS / 160, ROWS / 100); sg.translate(0, -10);
+    const bg = sg.createLinearGradient(0, 0, 160, 120); bg.addColorStop(0, '#fbf8f2'); bg.addColorStop(1, '#d8d0c4');
+    sg.fillStyle = bg; sg.fillRect(0, 0, 160, 120);
+    const y0 = 58 - Math.abs(Math.sin(T * 2.2)) * 9, lx = 74 + Math.cos(T * 1.4) * 22, ly = y0 - 12 + Math.sin(T * 1.4) * 16;
+    sg.fillStyle = 'rgba(0,0,0,.35)'; sg.beginPath(); sg.ellipse(82, 103, 36 - (58 - y0), 5, 0, 0, 7); sg.fill();
+    const s = sg.createRadialGradient(lx, ly, 2, 78, y0, 42);
+    s.addColorStop(0, '#fff'); s.addColorStop(.35, '#c9643a'); s.addColorStop(1, '#1a0d08');
+    sg.fillStyle = s; sg.beginPath(); sg.arc(78, y0, 38, 0, 7); sg.fill();
+    sg.strokeStyle = '#2b6bd6'; sg.lineWidth = 4; sg.beginPath();
+    sg.moveTo(0, 118); sg.quadraticCurveTo(50, 80 + Math.sin(T * 2) * 14, 160, 98); sg.stroke();
+    sg.fillStyle = '#111'; sg.font = 'bold 20px Georgia, serif'; sg.fillText('LAB', 118 + Math.sin(T) * 4, 32);
+    sg.restore();
+    const d = sg.getImageData(0, 0, COLS, ROWS).data;
+    tg.fillStyle = '#fffaf3'; tg.fillRect(0, 0, 480, 300);
+    tg.fillStyle = '#1f1b1b'; tg.font = '10px ui-monospace, Menlo, Consolas, monospace'; tg.textBaseline = 'top';
+    for (let y = 0; y < ROWS; y++) {
+      let line = '';
+      for (let x = 0; x < COLS; x++) {
+        const i = (y * COLS + x) * 4;
+        let v = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+        v = Math.min(1, Math.max(0, (v - 0.5) * 1.5 + 0.55));
+        line += RAMP[Math.round(v * (RAMP.length - 1))];
+      }
+      tg.fillText(line, 0, y * 10);
+    }
+  }
+  // signal meter
+  if ((now | 0) % 3 === 0) document.querySelectorAll('#meter i').forEach((m, k) =>
+    m.style.height = (20 + Math.abs(Math.sin(T * (2 + k * .7) + k)) * 80 * (k + 1) / 6) + '%');
+  requestAnimationFrame(frame);
+}
+setChannel(0); requestAnimationFrame(frame);
+
+/* ---------- boot splash (once per session, click to skip) ---------- */
+(function boot() {
+  const el = $('boot');
+  const store = { get() { try { return sessionStorage.getItem('booted'); } catch { return null; } },
+                  set() { try { sessionStorage.setItem('booted', 1); } catch {} } };
+  if (store.get()) { el.remove(); return; }
+  const steps = ['Warming up the phosphor', 'Sorting glyphs by ink', 'Wrapping light at 256', 'Melting the columns', 'Ready'];
+  let p = 0;
+  const done = () => { store.set(); el.classList.add('gone'); setTimeout(() => el.remove(), 300); };
+  el.addEventListener('click', done);
+  const t = setInterval(() => {
+    p = Math.min(100, p + 9 + Math.random() * 14);
+    $('bar').style.width = p + '%'; $('pct').textContent = Math.round(p) + '%';
+    $('step').textContent = steps[Math.min(steps.length - 1, Math.floor(p / 100 * (steps.length - 1)))];
+    if (p >= 100) { clearInterval(t); setTimeout(done, 350); }
+  }, 140);
+})();
+</script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 
 ![ASCII///LAB share image](og.png)
 
-Image effects that run in the browser. The home page lets you pick one:
+Image effects that run in the browser. The home page is a small retro desktop: draggable windows, a dock of pixel icons, and a **Lab TV** that runs TEXT live and flips through the other effects. Pick one:
 
 | Effect | What it does | Exports |
 | :--- | :--- | :--- |
@@ -160,7 +160,7 @@ Works in current Chrome, Edge, Firefox and Safari. Decoding animated GIF, WebP o
 ## Project structure
 
 ```
-index.html             home: pick an effect
+index.html             home: retro desktop (Lab TV, effects list, read me, changelog, source, share)
 text/index.html        TEXT, the whole app: markup, styles, converter, GIF encoder
 marble/index.html      MARBLE, the whole app: markup, styles, effect
 marble/preview.png     MARBLE's card image on the home
@@ -173,6 +173,16 @@ icon-512.png           large icon (512×512)
 .nojekyll              tells GitHub Pages to serve files as they are
 README.md              this file
 ```
+
+## The home page
+
+The landing page borrows the feel of a late-90s desktop: a pastel scanline wallpaper, cream windows with striped title bars, and a dock at the bottom. Everything is drawn in the page itself, with no images beyond the effect previews.
+
+- **Lab TV** types an animated scene as ASCII every frame (a tiny version of TEXT) and rotates through MARBLE and DRIP; channel, play/pause and *Open this effect* are in the window.
+- **The Effects**, **Read me**, **Changelog**, **Source** and **Share** open as windows; drag them by the title bar, close with ×. The dock toggles them.
+- Dock icons are 16×16 pixel maps turned into SVG at load.
+- A short boot screen shows once per browser session; click to skip.
+- Under 760 px wide the windows stack in a column and the dock scrolls sideways.
 
 ## Sharing
 
