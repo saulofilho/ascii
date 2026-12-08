@@ -179,10 +179,25 @@ README.md              this file
 The landing page borrows the feel of a late-90s desktop: a pastel scanline wallpaper, cream windows with striped title bars, and a dock at the bottom. Everything is drawn in the page itself, with no images beyond the effect previews.
 
 - **Lab TV** types an animated scene as ASCII every frame (a tiny version of TEXT) and rotates through MARBLE and DRIP; channel, play/pause and *Open this effect* are in the window.
-- **The Effects**, **Read me**, **Changelog**, **Source** and **Share** open as windows; drag them by the title bar, close with ×. The dock toggles them.
+- **The Effects**, **Read me**, **Changelog**, **Source**, **Share** and **Themes** open as windows; drag them by the title bar, close with ×. The dock toggles them.
 - Dock icons are 16×16 pixel maps turned into SVG at load.
 - A short boot screen shows once per browser session; click to skip.
 - Under 760 px wide the windows stack in a column and the dock scrolls sideways.
+
+### Themes
+
+The **Themes** window (dock, or the top-left tab) restyles the whole desktop as a classic computer. The choice is saved in `localStorage`; `?theme=<id>` in the URL picks one for a shared link.
+
+| Theme | `id` | Look |
+| :--- | :--- | :--- |
+| Poolside | `pool` | Default: pastel scanlines, cream windows, serif titles |
+| Commodore 64 | `c64` | Blue on light-blue border, inverse-video title rows, all caps; boots into a BASIC `LOAD"LAB",8,1` screen |
+| Windows 1.0 | `win1` | Teal dither, blue caption bars with centred titles, system-menu box |
+| Macintosh | `mac` | 1-bit: 50% grey dither, pinstriped title bars, square close box, greyscale images and icons |
+| Amiga Workbench | `amiga` | Blue, white and orange; white title bars with depth gadgets |
+| Green Phosphor | `phosphor` | Green monitor glow and scanlines, bracketed titles; boots into a `CATALOG` listing |
+
+Each theme is a block of CSS variables (`--wall`, `--cream`, `--ink`, `--hl`, `--accent`, `--radius`, `--ui`, `--tv-ink`…) plus a few rules for its title bars. Lab TV reads `--tv-bg` and `--tv-ink`, and on dark themes it maps bright pixels to dense characters. Switching theme replays that theme's boot screen. Themes are homages to the look of these systems; no logos or system fonts are bundled.
 
 ## Sharing
 
